@@ -1,7 +1,7 @@
 # STATE — doc-assistant-demo
 
 **Last updated:** 2026-12-29 · **Mode:** PAIR (since 2026-12-19, for the remaining steps)
-**Repo:** `demos/doc-assistant-demo/` · **Branch:** `feature/retrieval` (cut from `develop` 4c75dc2)
+**Repo:** `demos/doc-assistant-demo/` · **Branch:** `develop` (Step 7 merged, f5b32bd)
 
 ## Core parts (Ricardo writes these in HYBRID)
 - PDF parsing & cleaning
@@ -12,10 +12,10 @@
 - Eval logic
 
 ## Current position
-- **Step:** 7 · Retrieval logic — in progress
+- **Step:** 7 · Retrieval logic — done (next: Step 8, not planned yet)
 - **Done when:** given a query, the correct top-k chunks come back consistently for a set of manual test queries against the real document set; threshold/re-ranking choice documented.
 - **Decisions R1–R6 (2026-12-03, in `DECISIONS.md`):** R1 `retrieve(question, model, conn)`, model loaded once in the API `lifespan`, connection per request · R2 `RETRIEVE_TOP_K=8` in config, tuned from hit@k · R3 no distance threshold (Step 8 decides `found`) · R4 no re-ranking/hybrid to start, fault-code queries test the weak spot · R5 TOC/short chunks/other brands/`unsure`: measure first, fix what shows up · R6 separate dev set (~14 queries) from the Step 10 eval.
-- **Sub-steps:** 1–9 ✅, both reviews done (3 `retrieve()` by Ricardo; 4 `measure_retrieval.py`; 5 decided 2026-12-29: k stays 8, no re-ranking/keyword search, TOC chunks kept; 6 exact code search; 7 API wiring; 8 retrieval logging at DEBUG; 9 `docs/retrieval.md`) · 10 final understanding check ✅, merge by Ricardo **open**.
+- **Sub-steps:** 1–9 ✅, both reviews done (3 `retrieve()` by Ricardo; 4 `measure_retrieval.py`; 5 decided 2026-12-29: k stays 8, no re-ranking/keyword search, TOC chunks kept; 6 exact code search; 7 API wiring; 8 retrieval logging at DEBUG; 9 `docs/retrieval.md`) · 10 final understanding check ✅, merged into `develop` (f5b32bd).
 - **Exact code search added 2026-12-29** after the review found only 61% of 188 codes in the top 8: `find_codes()` + 5 of 8 places in `retrieve()`.
 - **Scores with it:** 18 dev questions hit@1 0.83, hit@3/5/8 1.00, MRR 0.92; 188 fault codes from tables hit@8 0.98; Wilo EFC (74 alarms in running text, not in the check yet) about 0.82 in the review.
 - **After the merge, before Step 8:** move the package into folders on its own branch (decision 2026-12-29).
@@ -45,7 +45,7 @@
 | 4 · Chunking | ✅ | Page filter (`classify_page`: blank → declaration → address → language, `unsure` kept + flagged, few-words rule), text chunks (`split_text`, 2,000/300, sentence-ending cut points), table chunks (Markdown, row splits with header repeated, context = lines above + caption below, continued-table header/context). Parser fixes along the way: table position/context, header/footer edge-line rule (0.4, removed lines in `data/header_footer_removed.csv`), `(cid:NN)` glyph removal. Result: 1,975 pages → keep 1,169 / unsure 95 / drop 711; 2,456 chunks. Spot-check (`study/step4-spot-check.md`): no lost English content, no wrong citations; limitations in `docs/chunking.md`; section-heading context deferred to Step 7/10 (decision 2026-12-02). All sub-step understanding checks done. Merged into `develop` (776fdf9). |
 | 5 · Embeddings pipeline | ✅ | bge-m3 local (sentence-transformers, CUDA torch cu130, batch 8), psycopg 3 + pgvector plain SQL, `db.py connect()` (creates/registers `vector`). `embed.py` (Ricardo): `load_chunks` → `build_embed_text` (context + text) → `load_model` (dim check) → `embed_texts` → `rebuild_chunks_table` (drop + create + insert in one transaction) → `main()`. 2,456 rows in ~71 s, verified field-by-field against `chunks.jsonl`, identical vectors on re-run. Sanity search: 5/5 answerable questions with the right page in the top 2. `docs/embeddings.md` + README port note. Understanding checks done (study page). Merged into `develop` (6568939). |
 | 6 · FastAPI backend skeleton | ✅ | `api.py` (request-id middleware: id, `X-Request-ID`, one log line, JSON 500; 422/404/405 handlers in one error shape; sync `/ask`), `schemas.py`, stubs `retrieve.py`/`answer.py`, config `API_MAX_QUESTION_CHARS`/`LOG_LEVEL`, `tests/test_api.py` (20, fakes), README run section, `docs/api.md`. uvicorn access log off (`--no-access-log`). Understanding check done. Merged into `develop` (4c75dc2). |
-| 7 · Retrieval logic | 🟡 | All sub-steps done, second review OK; merge into `develop` open |
+| 7 · Retrieval logic | ✅ | `retrieve()` by meaning + exact fault codes, k=8; `measure_retrieval.py`; API wired (startup check, 503); `docs/retrieval.md`. Two reviews. Merged into `develop` (f5b32bd). |
 | 8 · Prompt & answer generation | ⬜ | |
 | 9 · React UI shell | ⬜ | |
 | 10 · Eval | ⬜ | |
@@ -105,4 +105,4 @@ Importance: BLOCKING · IMPORTANT · NICE-TO-HAVE · LOW-CLEANUP. Delete rows wh
 - Agreed: package folders on their own branch after the merge.
 
 ## Next step
-Check that `feature/retrieval` is merged and pushed, then fix the two IMPORTANT items under NOW (code wordings, Wilo EFC in the check) on a `fix/` branch; then the folder reorganisation; then plan Step 8 — next session.
+Fix the two IMPORTANT items under NOW (code wordings, Wilo EFC in the check) on a `fix/` branch; then the folder reorganisation; then plan Step 8 — next session.
