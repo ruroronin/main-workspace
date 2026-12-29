@@ -1,0 +1,562 @@
+<title>Step 5 · Embeddings Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column (~70ch) with wide figures; engineering-notebook feel, water-blue accent for "this step". */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --fg: #18212a;
+  --muted: #56636e;
+  --line: #d3dade;
+  --accent: #0d6a88;
+  --accent-soft: #dcedf3;
+  --warn: #a8481a;
+  --warn-soft: #f7e6dc;
+  --ok: #2a7548;
+  --zone: #eceff1;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --surface: #182027; --fg: #e2e8ec; --muted: #97a3ad; --line: #2b353e;
+    --accent: #5cb8d6; --accent-soft: #15323c; --warn: #e38a57; --warn-soft: #3a2419; --ok: #6cc290; --zone: #1d262e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #182027; --fg: #e2e8ec; --muted: #97a3ad; --line: #2b353e;
+  --accent: #5cb8d6; --accent-soft: #15323c; --warn: #e38a57; --warn-soft: #3a2419; --ok: #6cc290; --zone: #1d262e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15.5px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2rem 4rem;
+}
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 3rem; }
+.prose { max-width: 70ch; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; margin: 0; }
+h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--zone); padding: 0.05em 0.35em; border-radius: 3px; }
+a { color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 1rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+header { display: flex; flex-direction: column; gap: 0.75rem; border-bottom: 1px solid var(--line); padding-bottom: 1.5rem; }
+.meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; color: var(--muted); font-size: 0.92rem; }
+.pill { display: inline-flex; align-items: center; gap: 0.35em; font-family: var(--font-mono); font-size: 0.75rem; padding: 0.1em 0.55em; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.done { color: var(--ok); }
+.pill.deferred { color: var(--warn); }
+.pill.now { color: var(--accent); }
+.doneWhen { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0.9rem 1.1rem; max-width: 70ch; }
+.doneWhen ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.figScroll { overflow-x: auto; }
+figure svg { display: block; width: 100%; height: auto; color: var(--fg); font-family: var(--font-body); }
+figcaption { color: var(--muted); font-size: 0.9rem; max-width: 75ch; }
+svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+svg .box.hi { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+svg .box.file { stroke-dasharray: 4 3; }
+svg .box.db { fill: var(--zone); }
+svg .zoneA { fill: var(--zone); stroke: none; }
+svg .zoneB { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg .t { fill: currentColor; font-size: 13px; }
+svg .t.b { font-weight: 600; }
+svg .t.s { font-size: 11.5px; fill: var(--muted); }
+svg .t.m { font-family: var(--font-mono); font-size: 12.5px; }
+svg .t.acc { fill: var(--accent); }
+svg .t.warn { fill: var(--warn); }
+svg .t.zone { font-size: 12px; font-weight: 600; fill: var(--muted); }
+svg .t.zoneb { font-size: 12px; font-weight: 600; fill: var(--accent); }
+svg .arrow { stroke: currentColor; stroke-width: 1.4; fill: none; }
+svg .arrowhead { fill: currentColor; }
+svg .axis { stroke: var(--muted); stroke-width: 1; }
+svg .band { fill: var(--accent-soft); }
+svg .dot { fill: var(--accent); }
+svg .dot.warn { fill: var(--warn); }
+
+/* Sub-step flow */
+.phases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.9rem; }
+.phase { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; position: relative; }
+.phase h3 { font-size: 0.82rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+.phase:not(:last-child)::after { content: "→"; position: absolute; right: -0.8rem; top: 0; color: var(--muted); font-size: 0.9rem; }
+.step { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--ok); border-radius: 4px; padding: 0.5rem 0.65rem; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.step .n { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ok); }
+.step .name { font-weight: 600; font-size: 0.92rem; line-height: 1.3; }
+.step .out { font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
+@media (max-width: 760px) {
+  .phases { grid-template-columns: 1fr; }
+  .phase:not(:last-child)::after { content: "↓"; right: auto; left: 0; top: auto; bottom: -0.95rem; }
+}
+
+/* Decision cards */
+.subs { display: flex; flex-direction: column; gap: 1rem; }
+.sub { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+.sub > header { border: 0; padding: 0; gap: 0.1rem; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
+.sub > header .n { font-family: var(--font-mono); color: var(--muted); font-size: 0.85rem; }
+.tableWrap { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.86rem; }
+tr:last-child td { border-bottom: 0; }
+.label { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Understanding checks */
+.qa { display: flex; flex-direction: column; gap: 1.25rem; }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.q .ask { font-weight: 600; }
+.q blockquote { margin: 0; padding: 0.5rem 0.9rem; border-left: 3px solid var(--line); color: var(--fg); background: var(--zone); border-radius: 0 4px 4px 0; }
+.q .fix { display: flex; flex-direction: column; gap: 0.4rem; }
+.q .fix ul { margin: 0; padding-left: 1.2rem; }
+.q .client { border-left: 3px solid var(--accent); padding: 0.4rem 0.9rem; background: var(--accent-soft); border-radius: 0 4px 4px 0; }
+.verdict { font-family: var(--font-mono); font-size: 0.78rem; }
+.verdict.ok { color: var(--ok); }
+.verdict.part { color: var(--warn); }
+
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.9rem; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--warn); border-radius: 4px; padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.finding .to { font-family: var(--font-mono); font-size: 0.78rem; color: var(--warn); }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">doc-assistant-demo · Step 5 of 12</span>
+    <h1>Step 5 · Embeddings pipeline</h1>
+    <div class="meta">
+      <span><span class="pill done">● done</span></span>
+      <span>Branch <code>feature/embeddings</code>, merged into <code>develop</code></span>
+      <span>2026-12-02 → 2026-12-03</span>
+    </div>
+    <div class="doneWhen">
+      <span class="label">Done when</span>
+      <ul>
+        <li>All chunks are embedded and stored in pgvector with metadata (doc, page). <strong>2,456 of 2,456.</strong></li>
+        <li>Re-embedding is a repeatable script. <strong><code>uv run python -m doc_assistant_demo.embed</code>, identical vectors on re-run.</strong></li>
+        <li>The embedding model choice is documented. <strong><code>docs/embeddings.md</code>.</strong></li>
+      </ul>
+    </div>
+  </header>
+
+  <!-- 1 -->
+  <section id="where">
+    <span class="eyebrow">1 · Where the feature sits</span>
+    <h2>From chunks to something you can search by meaning</h2>
+    <p class="prose">Steps 3 and 4 turned 30 PDFs into 2,456 chunks of text. This step turns each chunk into a vector, a list of 1,024 numbers that describes what the text means, and stores it in Postgres next to the chunk's manual and page. At question time (Step 7) the question is turned into a vector with the same model, and Postgres returns the chunks whose vectors are closest.</p>
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 1040 235" role="img" aria-label="Pipeline: parse and chunk produce chunks.jsonl; embed.py turns them into rows with vectors in the Postgres chunks table; retrieval finds the nearest chunks for a technician question that is embedded with the same bge-m3 model; the answer step uses them." style="min-width:760px">
+          <defs>
+            <marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <!-- boxes -->
+          <rect class="box" x="2" y="30" width="140" height="70" rx="5"/>
+          <text class="t b" x="72" y="60" text-anchor="middle">Steps 3–4</text>
+          <text class="t s" x="72" y="80" text-anchor="middle">parse + chunk</text>
+
+          <rect class="box hi" x="225" y="30" width="140" height="70" rx="5"/>
+          <text class="t b acc" x="295" y="57" text-anchor="middle">Step 5 · embed.py</text>
+          <text class="t m acc" x="295" y="80" text-anchor="middle">bge-m3</text>
+
+          <rect class="box db" x="450" y="30" width="140" height="70" rx="5"/>
+          <text class="t b" x="520" y="60" text-anchor="middle">Postgres</text>
+          <text class="t s" x="520" y="80" text-anchor="middle">chunks table</text>
+
+          <rect class="box" x="675" y="30" width="140" height="70" rx="5"/>
+          <text class="t b" x="745" y="60" text-anchor="middle">Step 7</text>
+          <text class="t s" x="745" y="80" text-anchor="middle">retrieval</text>
+
+          <rect class="box" x="898" y="30" width="140" height="70" rx="5"/>
+          <text class="t b" x="968" y="60" text-anchor="middle">Step 8</text>
+          <text class="t s" x="968" y="80" text-anchor="middle">answer + citations</text>
+
+          <!-- arrows with labels -->
+          <line class="arrow" x1="142" y1="70" x2="223" y2="70" marker-end="url(#ah1)"/>
+          <text class="t s" x="183" y="47" text-anchor="middle">chunks.jsonl</text>
+          <text class="t s" x="183" y="60" text-anchor="middle">2,456 chunks</text>
+
+          <line class="arrow" x1="365" y1="70" x2="448" y2="70" marker-end="url(#ah1)"/>
+          <text class="t s" x="407" y="47" text-anchor="middle">rows +</text>
+          <text class="t s" x="407" y="60" text-anchor="middle">vectors</text>
+
+          <line class="arrow" x1="590" y1="70" x2="673" y2="70" marker-end="url(#ah1)"/>
+          <text class="t s" x="632" y="47" text-anchor="middle">nearest by</text>
+          <text class="t s" x="632" y="60" text-anchor="middle">cosine &lt;=&gt;</text>
+
+          <line class="arrow" x1="815" y1="70" x2="896" y2="70" marker-end="url(#ah1)"/>
+          <text class="t s" x="856" y="47" text-anchor="middle">top chunks</text>
+          <text class="t s" x="856" y="60" text-anchor="middle">+ question</text>
+
+          <!-- question path -->
+          <rect class="box" x="675" y="170" width="140" height="50" rx="5"/>
+          <text class="t b" x="745" y="200" text-anchor="middle">Technician question</text>
+          <line class="arrow" x1="745" y1="170" x2="745" y2="102" marker-end="url(#ah1)"/>
+          <text class="t s acc" x="755" y="132">embedded with bge-m3</text>
+          <text class="t s" x="755" y="146">(same model as the chunks)</text>
+
+          <text class="t s" x="295" y="122" text-anchor="middle">this step</text>
+        </svg>
+      </div>
+      <figcaption>The two blue labels are the point of the picture: chunks and questions must be embedded by the same model, or their vectors can't be compared. That's why every row stores <code>embed_model</code>.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 2 -->
+  <section id="how">
+    <span class="eyebrow">2 · How it works</span>
+    <h2>Cheap checks first, then one transaction</h2>
+    <p class="prose"><code>main()</code> runs five functions in order. Everything that can fail cheaply runs before the database is touched. The drop, create and inserts run last and commit together, so the table is either fully replaced or not changed at all.</p>
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 720 616" role="img" aria-label="embed.py flow: chunks.jsonl, load_chunks, build_embed_text, load_model and embed_texts run with no database contact, so a failure leaves the table untouched. Then DROP, CREATE, INSERT and COMMIT run in one transaction, so a failure rolls back and the old table comes back." style="min-width:560px">
+          <defs>
+            <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <!-- zone A -->
+          <rect class="zoneA" x="10" y="8" width="700" height="318" rx="6"/>
+          <text class="t zone" x="26" y="29">NO DATABASE CONTACT · a failure stops the run, the table is untouched</text>
+          <!-- zone B -->
+          <rect class="zoneB" x="10" y="346" width="700" height="262" rx="6"/>
+          <text class="t zoneb" x="26" y="367">ONE TRANSACTION (with connect()) · a failure rolls back, the old table comes back</text>
+
+          <!-- nodes zone A -->
+          <rect class="box file" x="40" y="44" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="69" text-anchor="middle">data/chunks/chunks.jsonl</text>
+          <text class="t s" x="340" y="69">2,456 lines, one chunk each</text>
+
+          <rect class="box" x="40" y="100" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="125" text-anchor="middle">load_chunks()</text>
+          <text class="t s" x="340" y="125">valid JSON · all 10 fields · file not empty</text>
+
+          <rect class="box" x="40" y="156" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="181" text-anchor="middle">build_embed_text()</text>
+          <text class="t s" x="340" y="181">context lines + text, joined by line breaks</text>
+
+          <rect class="box" x="40" y="212" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="237" text-anchor="middle">load_model()</text>
+          <text class="t s" x="340" y="237">does bge-m3 make 1,024-number vectors = EMBED_DIM?</text>
+
+          <rect class="box" x="40" y="268" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="293" text-anchor="middle">embed_texts()</text>
+          <text class="t s" x="340" y="293">batch 8 on the GPU · ~70 s · one vector per text</text>
+
+          <!-- nodes zone B -->
+          <rect class="box" x="40" y="382" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="407" text-anchor="middle">DROP TABLE chunks</text>
+          <text class="t s" x="340" y="407">only after checking chunks count = vectors count</text>
+
+          <rect class="box" x="40" y="438" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="463" text-anchor="middle">CREATE TABLE chunks</text>
+          <text class="t s" x="340" y="463">12 columns · embedding vector(1024)</text>
+
+          <rect class="box" x="40" y="494" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="519" text-anchor="middle">INSERT × 2,456</text>
+          <text class="t s" x="340" y="519">executemany · 0.5 s</text>
+
+          <rect class="box hi" x="40" y="550" width="280" height="40" rx="4"/>
+          <text class="t m acc" x="180" y="575" text-anchor="middle">COMMIT</text>
+          <text class="t s" x="340" y="575">then print the one-line summary</text>
+
+          <!-- arrows -->
+          <line class="arrow" x1="180" y1="84" x2="180" y2="98" marker-end="url(#ah2)"/>
+          <line class="arrow" x1="180" y1="140" x2="180" y2="154" marker-end="url(#ah2)"/>
+          <line class="arrow" x1="180" y1="196" x2="180" y2="210" marker-end="url(#ah2)"/>
+          <line class="arrow" x1="180" y1="252" x2="180" y2="266" marker-end="url(#ah2)"/>
+          <line class="arrow" x1="180" y1="308" x2="180" y2="380" marker-end="url(#ah2)"/>
+          <line class="arrow" x1="180" y1="422" x2="180" y2="436" marker-end="url(#ah2)"/>
+          <line class="arrow" x1="180" y1="478" x2="180" y2="492" marker-end="url(#ah2)"/>
+          <line class="arrow" x1="180" y1="534" x2="180" y2="548" marker-end="url(#ah2)"/>
+        </svg>
+      </div>
+      <figcaption>A broken file fails in under a second and a wrong <code>EMBED_DIM</code> in about ten, both before the ~70 s encode. Inside the blue zone, Postgres undoes even the <code>DROP</code> if anything fails, which the duplicate-id and mismatch tests in 6c proved.</figcaption>
+    </figure>
+
+    <div class="prose" style="display:flex;flex-direction:column;gap:0.6rem">
+      <h3>What gets embedded, for one table chunk</h3>
+      <div class="tableWrap">
+        <table>
+          <thead><tr><th>Part</th><th>Example (illustrative)</th></tr></thead>
+          <tbody>
+            <tr><td>context</td><td>the manual's name, then the lines that say what the table is (e.g. its caption)</td></tr>
+            <tr><td>text</td><td><code>| 0.9 and 1.2 | 150 | 230 | 30 | 450 |</code></td></tr>
+            <tr><td>embedded</td><td>context lines, then the text, joined by <code>\n</code> → one vector of 1,024 numbers</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Without the context, that row is only numbers, and almost no question would land on it.</p>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section id="substeps">
+    <span class="eyebrow">3 · Sub-steps</span>
+    <h2>Prove each piece, then build the script, then run it for real</h2>
+    <div class="phases">
+      <div class="phase">
+        <h3>Prepare</h3>
+        <div class="step"><span class="n">0 · done</span><span class="name">NFKC check</span><span class="out">Kept; nothing changes meaning</span></div>
+        <div class="step"><span class="n">1 · done</span><span class="name">Dependencies</span><span class="out">CUDA torch 2.14.1+cu130, psycopg, pgvector</span></div>
+        <div class="step"><span class="n">2 · done</span><span class="name">Config</span><span class="out"><code>EMBED_*</code> settings</span></div>
+      </div>
+      <div class="phase">
+        <h3>Prove</h3>
+        <div class="step"><span class="n">3 · done</span><span class="name">Model check</span><span class="out">1,024 dims, 0 chunks over the limit, batch 8</span></div>
+        <div class="step"><span class="n">4 · done</span><span class="name">DB helper</span><span class="out"><code>db.py connect()</code>, port 5435</span></div>
+      </div>
+      <div class="phase">
+        <h3>Build embed.py</h3>
+        <div class="step"><span class="n">5 · done</span><span class="name">Schema</span><span class="out"><code>create_chunks_table</code></span></div>
+        <div class="step"><span class="n">6a · done</span><span class="name">Load chunks</span><span class="out"><code>load_chunks</code></span></div>
+        <div class="step"><span class="n">6b · done</span><span class="name">Model + encode</span><span class="out"><code>load_model</code>, <code>embed_texts</code></span></div>
+        <div class="step"><span class="n">6c · done</span><span class="name">Write table</span><span class="out"><code>rebuild_chunks_table</code></span></div>
+        <div class="step"><span class="n">6d · done</span><span class="name">Main</span><span class="out"><code>main()</code></span></div>
+      </div>
+      <div class="phase">
+        <h3>Run &amp; verify</h3>
+        <div class="step"><span class="n">7 · done</span><span class="name">Full run + verify</span><span class="out">2,456 rows, identical on re-run</span></div>
+        <div class="step"><span class="n">8 · done</span><span class="name">Sanity search</span><span class="out">5 of 5 answers in top 2</span></div>
+      </div>
+      <div class="phase">
+        <h3>Close</h3>
+        <div class="step"><span class="n">9 · done</span><span class="name">Docs</span><span class="out"><code>docs/embeddings.md</code>, README port note</span></div>
+        <div class="step"><span class="n">10 · done</span><span class="name">Understanding checks + merge</span><span class="out">4 questions, merged into develop</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="decisions">
+    <span class="eyebrow">4 · Decisions and edge cases</span>
+    <h2>What was decided before each piece was built</h2>
+
+    <div class="subs">
+      <article class="sub">
+        <header><span class="n">Planning</span><h3>Step-level decisions (2026-12-02, in DECISIONS.md)</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Decision</th><th>Instead of</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>bge-m3, run locally</td><td>multilingual-e5-large; API embeddings (Voyage, OpenAI)</td><td>Free, multilingual, 8,192-token input, document text never leaves the machine</td></tr>
+            <tr><td>sentence-transformers</td><td>FlagEmbedding</td><td>Simple, widely used; bge's extra modes aren't needed</td></tr>
+            <tr><td>psycopg 3 + pgvector, plain SQL</td><td>SQLAlchemy</td><td>Easiest to read and explain; one table needs no ORM</td></tr>
+            <tr><td>Embed context + text</td><td>text only</td><td>A table without its caption and manual name gives a weak vector</td></tr>
+            <tr><td>Full rebuild in one transaction</td><td>upsert by id; incremental by hash</td><td>Can't leave stale rows; 2,456 chunks don't need incremental updates</td></tr>
+            <tr><td>No vector index, cosine on normalised vectors</td><td>HNSW; IVFFlat</td><td>Exact search takes milliseconds at this size and always finds the true nearest</td></tr>
+            <tr><td>Script creates the <code>vector</code> extension</td><td>init SQL file in Docker</td><td>Works on an existing volume and on a fresh one alike</td></tr>
+            <tr><td>Embed flagged chunks too; <code>flags</code> column</td><td>skip <code>unsure</code>/<code>rotated</code></td><td>Losing a real fault-code page costs more; Step 7 can filter</td></tr>
+            <tr><td><code>embed_model</code> column</td><td>not stored</td><td>Makes a model mismatch detectable</td></tr>
+            <tr><td>CUDA torch on every machine, <code>EMBED_DEVICE</code> unset</td><td>CPU build; per-machine builds</td><td>Desktop gets the GPU, laptop falls back to CPU, one config</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">0–2</span><h3>Prepare</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Sub-step</th><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>0 NFKC</td><td>Keep NFKC normalisation in <code>parse.py</code></td><td>Measured every changed character: <code>m³/h → m3/h</code> (134), <code>mm² → mm2</code> (22), fractions stay readable. No re-parse needed</td></tr>
+            <tr><td>1 Deps</td><td>Pin <code>torch&gt;=2.14.1</code></td><td>The cu130 index tops out at 2.14.1; PyPI's 2.15 is CPU-only</td></tr>
+            <tr><td>2 Config</td><td>Four <code>EMBED_*</code> settings with defaults; <code>EMBED_DEVICE</code> unset means auto</td><td>Every tunable in config; the same code runs on desktop and laptop</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">3–4</span><h3>Prove the model and the database</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Sub-step</th><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>3 Model</td><td>Batch size 8, fp32</td><td>Measured on 256 chunks: 8 → 6.5 s, 16 → 7.6 s, 32 → 8.3 s, 64 → 103 s (spills past 8 GB)</td></tr>
+            <tr><td>4 DB</td><td>Container on port 5435 via <code>POSTGRES_PORT</code></td><td>Two Windows PostgreSQL services own 5432 and 5433; Docker silently skipped publishing</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case (<code>db.py connect()</code>)</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>A <code>POSTGRES_*</code> setting missing or empty</td><td><span class="pill now">now</span> error names every missing one</td></tr>
+            <tr><td>Container down or wrong port</td><td><span class="pill now">now</span> error says to run <code>docker compose up -d</code> and check <code>.env</code></td></tr>
+            <tr><td>Creating the extension fails</td><td><span class="pill now">now</span> connection closed, error re-raised</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">5 · 6a–6d</span><h3>Build embed.py</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Sub-step</th><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>5 Schema</td><td>SQL kept in <code>embed.py</code>; drop + create; dimension inserted with <code>sql.Literal</code>; every column <code>NOT NULL</code>; <code>kind</code> checked</td><td>One place to read the table; a dimension change rebuilds cleanly; the database refuses bad rows</td></tr>
+            <tr><td>6a Load</td><td>Check the whole file before anything else; stop at the first bad line, naming it</td><td>A broken file costs seconds, never an empty table</td></tr>
+            <tr><td>6b Model</td><td>Check the vector length on load; print the device; check one vector per text</td><td>A wrong <code>EMBED_DIM</code> fails before the encode; a silent CPU fallback is visible; vectors can't shift onto the wrong chunk</td></tr>
+            <tr><td>6c Write</td><td>Count check before the drop; <code>executemany</code>; <code>zip(strict=True)</code></td><td>Mismatches fail before anything is dropped</td></tr>
+            <tr><td>6d Main</td><td>No report file, no catch-all; summary printed after the commit</td><td>The table itself is the report; real errors should show their own traceback</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Where</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>File missing, invalid JSON, missing field, empty file</td><td>6a</td><td><span class="pill now">now</span> error with file and line number</td></tr>
+            <tr><td>Blank lines in the file</td><td>6a</td><td><span class="pill now">now</span> skipped</td></tr>
+            <tr><td>Model makes a different vector length than <code>EMBED_DIM</code></td><td>6b</td><td><span class="pill now">now</span> stops before the database</td></tr>
+            <tr><td>Model returns fewer vectors than texts</td><td>6b</td><td><span class="pill now">now</span> stops</td></tr>
+            <tr><td>Chunk and vector counts differ</td><td>6c</td><td><span class="pill now">now</span> stops before the drop</td></tr>
+            <tr><td>Duplicate <code>chunk_id</code></td><td>6c</td><td><span class="pill now">now</span> Postgres refuses, everything rolls back</td></tr>
+            <tr><td>Script run from the wrong folder</td><td>6a/6d</td><td><span class="pill deferred">deferred</span> says "run chunk.py first", which is misleading; one fix for parse, chunk and embed later</td></tr>
+            <tr><td>Table out of date after re-chunking</td><td>6d</td><td><span class="pill deferred">deferred</span> documented rule "re-run embed after chunk"; automatic check at Step 7/10</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">7–9</span><h3>Run, verify, document</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Sub-step</th><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>7 Verify</td><td>Compare the table with <code>chunks.jsonl</code> field by field, and snapshot the vectors to compare after a re-run</td><td>Proves the stored data matches the source, and that the rebuild is repeatable</td></tr>
+            <tr><td>8 Sanity search</td><td>6 questions drafted from <code>grundfos_seg</code> with known pages, one with no answer</td><td>A fixed manual gives known right answers; the unanswerable one shows what distance can and can't tell</td></tr>
+            <tr><td>9 Docs</td><td><code>docs/embeddings.md</code> and a README note on <code>POSTGRES_PORT</code></td><td>The model choice must be documented; the port problem will happen again on another machine</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="results">
+    <span class="eyebrow">5 · Results</span>
+    <h2>What was measured</h2>
+    <div class="tableWrap" style="max-width:820px"><table>
+      <thead><tr><th>Measure</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Chunk length</td><td>longest 1,158 tokens (limit 8,192), mean 262, p95 569</td></tr>
+        <tr><td>Full run, RTX 3070 Ti</td><td>2,456 chunks embedded in 71 s; insert 0.5 s</td></tr>
+        <tr><td>Table vs file</td><td>2,456 rows, same ids, every field equal, same count for all 30 manuals</td></tr>
+        <tr><td>Vectors</td><td>all 1,024 long, all length 1.0000</td></tr>
+        <tr><td>Re-run</td><td>identical vectors (largest difference 0, cosine 1.000000)</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Sanity search on grundfos_seg</h3>
+    <div class="tableWrap" style="max-width:820px"><table>
+      <thead><tr><th>#</th><th>Question</th><th>Right page</th><th class="num">Rank</th><th class="num">Distance</th></tr></thead>
+      <tbody>
+        <tr><td>Q1</td><td>What's the max liquid temperature for the SEG?</td><td>p.28</td><td class="num">1</td><td class="num">0.332</td></tr>
+        <tr><td>Q2</td><td>How often do I change the oil on a SEG and how much does it take?</td><td>p.22</td><td class="num">1</td><td class="num">0.297</td></tr>
+        <tr><td>Q3</td><td>My SEG starts but the breaker trips after a short time, what should I check?</td><td>p.26</td><td class="num">2</td><td class="num">0.370</td></tr>
+        <tr><td>Q4</td><td>What's the lowest speed I can run a SEG at on a VFD?</td><td>p.16</td><td class="num">1</td><td class="num">0.435</td></tr>
+        <tr><td>Q5</td><td>How long can the SEG run if it's not fully submerged?</td><td>p.28 / p.18</td><td class="num">1 / 2</td><td class="num">0.392</td></tr>
+        <tr><td>Q6</td><td>What's the part number for the SEG grinder ring?</td><td>not in the manual</td><td class="num">–</td><td class="num">0.408</td></tr>
+      </tbody>
+    </table></div>
+
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 720 165" role="img" aria-label="Number line of cosine distance from 0.28 to 0.45. The five answered questions sit between 0.297 and 0.435. The unanswerable question Q6 sits at 0.408, inside that range." style="min-width:520px">
+          <rect class="band" x="122" y="98" width="503" height="24" rx="3"/>
+          <line class="axis" x1="60" y1="110" x2="680" y2="110"/>
+          <g class="axis">
+            <line x1="60" y1="104" x2="60" y2="116"/>
+            <line x1="132.9" y1="104" x2="132.9" y2="116"/>
+            <line x1="205.9" y1="104" x2="205.9" y2="116"/>
+            <line x1="278.8" y1="104" x2="278.8" y2="116"/>
+            <line x1="351.8" y1="104" x2="351.8" y2="116"/>
+            <line x1="424.7" y1="104" x2="424.7" y2="116"/>
+            <line x1="497.6" y1="104" x2="497.6" y2="116"/>
+            <line x1="570.6" y1="104" x2="570.6" y2="116"/>
+            <line x1="643.5" y1="104" x2="643.5" y2="116"/>
+          </g>
+          <text class="t s" x="60" y="138" text-anchor="middle">0.28</text>
+          <text class="t s" x="132.9" y="138" text-anchor="middle">0.30</text>
+          <text class="t s" x="205.9" y="138" text-anchor="middle">0.32</text>
+          <text class="t s" x="278.8" y="138" text-anchor="middle">0.34</text>
+          <text class="t s" x="351.8" y="138" text-anchor="middle">0.36</text>
+          <text class="t s" x="424.7" y="138" text-anchor="middle">0.38</text>
+          <text class="t s" x="497.6" y="138" text-anchor="middle">0.40</text>
+          <text class="t s" x="570.6" y="138" text-anchor="middle">0.42</text>
+          <text class="t s" x="643.5" y="138" text-anchor="middle">0.44</text>
+          <text class="t s" x="373.5" y="158" text-anchor="middle">shaded: range of the five answered questions (0.297–0.435)</text>
+
+          <circle class="dot" cx="122" cy="110" r="6"/><text class="t b" x="122" y="90" text-anchor="middle">Q2</text>
+          <circle class="dot" cx="249.6" cy="110" r="6"/><text class="t b" x="249.6" y="90" text-anchor="middle">Q1</text>
+          <circle class="dot" cx="388.2" cy="110" r="6"/><text class="t b" x="388.2" y="90" text-anchor="middle">Q3</text>
+          <circle class="dot" cx="468.5" cy="110" r="6"/><text class="t b" x="468.5" y="90" text-anchor="middle">Q5</text>
+          <circle class="dot warn" cx="526.8" cy="110" r="7"/><text class="t b warn" x="526.8" y="90" text-anchor="middle">Q6</text>
+          <text class="t s warn" x="526.8" y="72" text-anchor="middle">no answer in the manual</text>
+          <circle class="dot" cx="625.3" cy="110" r="6"/><text class="t b" x="625.3" y="90" text-anchor="middle">Q4</text>
+        </svg>
+      </div>
+      <figcaption>Cosine distance of the best correct chunk for each question (lower is closer). The unanswerable question lands in the middle of the answered ones, so no distance cut-off can separate "found the answer" from "found a related page".</figcaption>
+    </figure>
+
+    <h3>Findings that feed Step 7 and Step 8</h3>
+    <div class="findings">
+      <div class="finding"><span class="to">→ Step 8</span><strong>Distance can't detect "no answer"</strong><span>The "I don't know" decision belongs to the answer step, which reads the retrieved text.</span></div>
+      <div class="finding"><span class="to">→ Step 7</span><strong>Table-of-contents chunks compete</strong><span>p.4 beat the real page for Q3 by repeating its heading. Flag or drop TOC pages, or retrieve enough chunks.</span></div>
+      <div class="finding"><span class="to">→ Step 7</span><strong>Naming a model doesn't filter brands</strong><span>Lowara tables took places 2–4 for the SEG question. <code>brand</code>/<code>model</code> columns allow a filter.</span></div>
+      <div class="finding"><span class="to">→ Step 7</span><strong>Normalise questions with NFKC</strong><span>A typed <code>m³/h</code> must become <code>m3/h</code> to match the stored text.</span></div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section id="checks">
+    <span class="eyebrow">6 · Understanding checks</span>
+    <h2>Explained back, then corrected</h2>
+    <div class="qa">
+      <div class="q">
+        <span class="ask">1. What does "embedding a chunk" mean, why embed the context lines with the text, and why does "0 chunks over the limit" matter?</span>
+        <blockquote>By embedding a chunk we are giving a numerical representation of the meaning contained on that chunk. We embed each chunk's context so that the embedding is more precise. We don't go over the limit, so that no information is lost.</blockquote>
+        <div class="fix"><span class="verdict part">Mostly right; made concrete</span>
+          <ul>
+            <li>"More precise" means: a table row like <code>| 0.9 and 1.2 | 150 | 230 |</code> is only numbers; the context adds "Grundfos SEG, capacitor sizes", so the vector carries what the table is about.</li>
+            <li>Over the limit, the model doesn't error: it silently cuts the end off. That part isn't in the vector, and a question about it would never find the chunk.</li>
+          </ul>
+        </div>
+        <div class="client">"Each passage becomes a fingerprint of its meaning. We include the manual name and the table caption in the fingerprint, and we checked that no passage is too long for the model, so nothing is quietly left out."</div>
+      </div>
+
+      <div class="q">
+        <span class="ask">2. Why check the file and the model before touching the database, and what happens to the existing table if the insert fails halfway?</span>
+        <blockquote>This checks are made before so that if there is a mismatch, it fails in seconds and leaves the existing table untouched. The same happens if the insert fails halfway, meaning the existing table does not change and nothing is committed.</blockquote>
+        <div class="fix"><span class="verdict ok">Correct; one addition</span>
+          <ul>
+            <li>Drop, create and inserts are one transaction: on any failure Postgres undoes the drop too, so the old table comes back. The checks go first because encoding takes ~70 s.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="q">
+        <span class="ask">3. Why does every row store the model name, and what would go wrong if questions were embedded with a different model?</span>
+        <blockquote>First try: This I'm not sure, but if the questions were embedded with a different model, it would be very difficult to accurately answer the questions.</blockquote>
+        <blockquote>Second try: The model used for the embedding of the chunks and of the user questions is the same, because every model has its own coordinates system and by using the same model we get accurate answers. If the models were different we would still get answers but they would be random due to the coordinates being the same but meaning different things, making the results wrong.</blockquote>
+        <div class="fix"><span class="verdict ok">Correct on the second try; two refinements</span>
+          <ul>
+            <li>Same model gives <em>meaningful matches</em>; accuracy also depends on chunking, retrieval and the answer step.</li>
+            <li>The missing link: nothing errors on a mismatch, so every row records its model and the system can detect a mismatch instead of silently returning wrong results.</li>
+          </ul>
+        </div>
+        <div class="client">"It's like plotting GPS coordinates from one map onto a map with a different grid: you get a point, just in the wrong place. So we record which model made every stored fingerprint."</div>
+      </div>
+
+      <div class="q">
+        <span class="ask">4. The unanswerable question scored 0.408 and an answered one 0.435. What does that say about how the system should decide to say "I don't know"?</span>
+        <blockquote>At least it shows that the distance range 0.3-0.5 marked as a good match doesn't help to tell real answers from misses, meaning it cannot be a distance cut-off.</blockquote>
+        <div class="fix"><span class="verdict ok">Right; one step further</span>
+          <ul>
+            <li>Distance measures how <em>similar</em> a chunk is, not whether it <em>contains the answer</em>. The grinder-ring pages really are about the grinder ring; they just have no part number. So "I don't know" is decided in Step 8 by reading the retrieved text.</li>
+          </ul>
+        </div>
+        <div class="client">"Search finds the most relevant pages; the answer step checks whether those pages actually answer the question."</div>
+      </div>
+    </div>
+  </section>
+</main>

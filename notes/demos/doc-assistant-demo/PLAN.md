@@ -20,7 +20,7 @@ Document set: 20–50 public PDF manuals/datasheets from one equipment family (c
 
 ## Out of scope
 
-User accounts or login, uploading documents from the UI, multiple languages, chat history across sessions, visual polish beyond clean and readable, multi-tenant anything.
+User accounts or login, uploading documents from the UI, multiple languages for questions/answers (English only for this demo; documents themselves may be in any language — the parser extracts all pages), chat history across sessions, visual polish beyond clean and readable, multi-tenant anything.
 
 ## Fixed choices
 
@@ -42,7 +42,7 @@ HYBRID throughout. Ricardo writes the core (PDF parsing & cleaning, chunking, em
 
 ## Timing
 
-Target: Steps 1–10 (core working, eval running locally) this week. Steps 11–12 (deployment, recording) next week. No fixed dates.
+Target: Steps 7–12 finished by the end of Sunday 2027-01-10 (moved from 2026-12-22 by Ricardo on 2026-12-22), best effort. If time runs out, the remaining steps move later; nothing is cut from "Done when".
 
 ## Steps
 
@@ -100,8 +100,8 @@ Cost logging is not its own step — the logging utility is built once in Step 1
 
 ### Step 11 — Deployment
 **Owner:** boilerplate (Claude Code)
-**Open decision:** VPS provider and deployment setup.
-**Done when:** API + UI + Postgres run on a small Linux VPS behind a public URL; the real document set is loaded; eval passes (≥16/20) against the deployed instance.
+**Open decisions:** VPS provider and deployment setup; how the public `/ask` is protected against unbounded Claude spend (options: access key sent by the UI, per-IP rate limit, daily spend cap from the cost log, basic auth on the reverse proxy).
+**Done when:** API + UI + Postgres run on a small Linux VPS behind a public URL; the real document set is loaded; the public `/ask` is protected by the mechanism chosen in this step; eval passes (≥16/20) against the deployed instance.
 
 ### Step 12 — Recording
 **Done when:** a 2-minute screen recording exists, showing 3 real questions asked against the live public URL with cited pages visible on screen.

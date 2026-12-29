@@ -1,0 +1,13 @@
+# pgvector / Postgres as the vector store
+
+**What it is:** `pgvector` is a Postgres extension that adds a `vector` column type and similarity search operators (e.g. cosine distance) directly inside a normal Postgres database. `docker-compose.yml` runs the official `pgvector/pgvector:pg17` image — that's just Postgres 17 with the extension pre-installed, not a separate database product.
+
+**Why it's used here:** once the pump manuals are split into chunks (Step 4) and each chunk is turned into a vector embedding (Step 5), the question "which chunks are about this technician's question?" becomes "which stored vectors are closest to the question's vector?" pgvector does that lookup inside the same Postgres database that already holds the chunk text, page number and source document — one system instead of a separate vector DB plus a relational DB kept in sync by hand.
+
+**Trade-offs:**
+- Running it in Docker (vs. a managed vector DB like Pinecone) keeps everything local and free during development, and deployable on a small Linux VPS later (Step 11) — fits the budget and the "no vendor lock-in for a demo" goal. The cost is that Ricardo owns backups, upgrades and the extension itself.
+- The extension has to be turned on per database. `embed.py` does it, through `connect(create_extension=True)`. Every connection then runs `register_vector()`, so psycopg sends numpy arrays and `Vector` values as the `vector` type. That's why `retrieve()` can pass the question's numpy array straight into the query. `CREATE EXTENSION` needs owner rights, so the API's connections never run it and can use a restricted database user.
+- The search is one SQL query: `ORDER BY embedding <=> %(q)s, chunk_id LIMIT k`. `<=>` is cosine distance. `chunk_id` breaks ties so duplicate manual text always comes back in the same order.
+- No index (DECISIONS 2026-12-02): every query compares the question with all 2,456 rows, which takes milliseconds and always finds the true nearest chunks. An HNSW index makes search approximate but fast at large scale. pgvector uses it only for the plain `ORDER BY embedding <=> q LIMIT k` form, so check the query plan when one is added.
+
+**Explain to a client in 3-4 sentences:** "Instead of a separate specialised database just for AI search, we store the manual text and its 'meaning fingerprint' in the same regular database, using a Postgres extension called pgvector. When a technician asks a question, the system finds the chunks of the manuals whose fingerprint is closest to the question's fingerprint — that's how it finds the right page in a 300-page manual in milliseconds. It runs in a container we control, so there's no ongoing per-query fee to a third-party vector database."

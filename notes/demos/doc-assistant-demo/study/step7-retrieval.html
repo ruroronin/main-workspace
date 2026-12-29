@@ -1,0 +1,653 @@
+<title>Step 7 · Retrieval Logic</title>
+<meta name="claude:search" content="Study page for Step 7 (retrieval logic) of the doc-assistant demo. Diagrams of how a question is matched to manual pages, the sub-steps with their status, the decisions and edge cases, the measured hit@k and MRR results, and the understanding checks. Read-only engineering notes with a blue accent.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column (~70ch) with wide figures; engineering-notebook feel, water-blue accent for "this step". */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --fg: #18212a;
+  --muted: #56636e;
+  --line: #d3dade;
+  --accent: #0d6a88;
+  --accent-soft: #dcedf3;
+  --warn: #a8481a;
+  --warn-soft: #f7e6dc;
+  --ok: #2a7548;
+  --zone: #eceff1;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --surface: #182027; --fg: #e2e8ec; --muted: #97a3ad; --line: #2b353e;
+    --accent: #5cb8d6; --accent-soft: #15323c; --warn: #e38a57; --warn-soft: #3a2419; --ok: #6cc290; --zone: #1d262e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #182027; --fg: #e2e8ec; --muted: #97a3ad; --line: #2b353e;
+  --accent: #5cb8d6; --accent-soft: #15323c; --warn: #e38a57; --warn-soft: #3a2419; --ok: #6cc290; --zone: #1d262e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15.5px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2rem 4rem;
+}
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 3rem; }
+.prose { max-width: 70ch; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; margin: 0; }
+h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--zone); padding: 0.05em 0.35em; border-radius: 3px; }
+a { color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 1rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+header { display: flex; flex-direction: column; gap: 0.75rem; border-bottom: 1px solid var(--line); padding-bottom: 1.5rem; }
+.meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; color: var(--muted); font-size: 0.92rem; }
+.pill { display: inline-flex; align-items: center; gap: 0.35em; font-family: var(--font-mono); font-size: 0.75rem; padding: 0.1em 0.55em; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.done { color: var(--ok); }
+.pill.deferred { color: var(--warn); }
+.pill.now { color: var(--accent); }
+.doneWhen { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0.9rem 1.1rem; max-width: 70ch; }
+.doneWhen ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.figScroll { overflow-x: auto; }
+figure svg { display: block; width: 100%; height: auto; color: var(--fg); font-family: var(--font-body); }
+figcaption { color: var(--muted); font-size: 0.9rem; max-width: 75ch; }
+svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+svg .box.hi { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+svg .box.file { stroke-dasharray: 4 3; }
+svg .box.db { fill: var(--zone); }
+svg .zoneA { fill: var(--zone); stroke: none; }
+svg .zoneB { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg .t { fill: currentColor; font-size: 13px; }
+svg .t.b { font-weight: 600; }
+svg .t.s { font-size: 11.5px; fill: var(--muted); }
+svg .t.m { font-family: var(--font-mono); font-size: 12.5px; }
+svg .t.acc { fill: var(--accent); }
+svg .t.warn { fill: var(--warn); }
+svg .t.zone { font-size: 12px; font-weight: 600; fill: var(--muted); }
+svg .t.zoneb { font-size: 12px; font-weight: 600; fill: var(--accent); }
+svg .arrow { stroke: currentColor; stroke-width: 1.4; fill: none; }
+svg .arrowhead { fill: currentColor; }
+svg .axis { stroke: var(--muted); stroke-width: 1; }
+svg .band { fill: var(--accent-soft); }
+svg .dot { fill: var(--accent); }
+svg .dot.warn { fill: var(--warn); }
+
+/* Sub-step flow */
+.phases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.9rem; }
+.phase { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; position: relative; }
+.phase h3 { font-size: 0.82rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+.phase:not(:last-child)::after { content: "→"; position: absolute; right: -0.8rem; top: 0; color: var(--muted); font-size: 0.9rem; }
+.step { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--ok); border-radius: 4px; padding: 0.5rem 0.65rem; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.step .n { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ok); }
+.step .name { font-weight: 600; font-size: 0.92rem; line-height: 1.3; }
+.step .out { font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
+@media (max-width: 760px) {
+  .phases { grid-template-columns: 1fr; }
+  .phase:not(:last-child)::after { content: "↓"; right: auto; left: 0; top: auto; bottom: -0.95rem; }
+}
+
+/* Decision cards */
+.subs { display: flex; flex-direction: column; gap: 1rem; }
+.sub { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+.sub > header { border: 0; padding: 0; gap: 0.1rem; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
+.sub > header .n { font-family: var(--font-mono); color: var(--muted); font-size: 0.85rem; }
+.tableWrap { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.86rem; }
+tr:last-child td { border-bottom: 0; }
+.label { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Understanding checks */
+.qa { display: flex; flex-direction: column; gap: 1.25rem; }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.q .ask { font-weight: 600; }
+.q blockquote { margin: 0; padding: 0.5rem 0.9rem; border-left: 3px solid var(--line); color: var(--fg); background: var(--zone); border-radius: 0 4px 4px 0; }
+.q .fix { display: flex; flex-direction: column; gap: 0.4rem; }
+.q .fix ul { margin: 0; padding-left: 1.2rem; }
+.q .client { border-left: 3px solid var(--accent); padding: 0.4rem 0.9rem; background: var(--accent-soft); border-radius: 0 4px 4px 0; }
+.verdict { font-family: var(--font-mono); font-size: 0.78rem; }
+.verdict.ok { color: var(--ok); }
+.verdict.part { color: var(--warn); }
+
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.9rem; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--warn); border-radius: 4px; padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.finding .to { font-family: var(--font-mono); font-size: 0.78rem; color: var(--warn); }
+
+.pill.todo { color: var(--muted); }
+.step.todo { border-left-color: var(--line); }
+.step.todo .n { color: var(--muted); }
+.empty { color: var(--muted); font-style: italic; }
+svg .bar { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+svg .bar.wait { fill: var(--warn-soft); stroke: var(--warn); }
+svg .box.err { fill: var(--warn-soft); stroke: var(--warn); }
+svg .contract { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
+svg .appzone { fill: var(--zone); stroke: none; }
+</style>
+<style>
+.qset td:first-child { font-family: var(--font-mono); color: var(--muted); }
+.tag { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 0.35em; white-space: nowrap; }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">doc-assistant-demo · Step 7 of 12</span>
+    <h1>Step 7 · Retrieval logic</h1>
+    <div class="meta">
+      <span><span class="pill now">● plan accepted</span></span>
+      <span>Branch <code>feature/retrieval</code> (cut from <code>develop</code> 4c75dc2)</span>
+      <span>Started 2026-12-03</span>
+      <span>Ricardo wrote <code>retrieve()</code>; Claude Code writes the measurement and the API wiring (PAIR since 2026-12-19)</span>
+    </div>
+    <div class="doneWhen">
+      <span class="label">Done when</span>
+      <ul>
+        <li>Given a query, the correct top-k chunks come back consistently for a set of manual test queries against the real document set.</li>
+        <li>The threshold / re-ranking choice is documented.</li>
+      </ul>
+    </div>
+  </header>
+
+  <!-- 1 -->
+  <section id="where">
+    <span class="eyebrow">1 · Where the feature sits</span>
+    <h2>The question side of the vector search built in Step 5</h2>
+    <p class="prose">Steps 3–5 turned 30 manuals into 2,456 vectors in Postgres. This step does the same to the question, with the same model, and asks Postgres for the nearest chunks. What comes out is the list <code>generate_answer()</code> (Step 8) is allowed to answer from: if the right page isn't in it, no prompt can fix that.</p>
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Top row, built in Steps 3 to 5: PDFs are parsed, chunked and embedded with bge-m3 into the chunks table in Postgres. Bottom row, this step: POST /ask passes the question to retrieve, which embeds it with the same bge-m3 model and asks Postgres for the k nearest chunks; the chunks go to generate_answer in Step 8." style="min-width:760px">
+          <defs>
+            <marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <text class="t zone" x="10" y="20">BUILT · STEPS 3–5 (offline, once per document set)</text>
+          <rect class="box file" x="10" y="35" width="120" height="46" rx="5"/>
+          <text class="t b" x="70" y="63" text-anchor="middle">30 PDFs</text>
+          <rect class="box" x="170" y="35" width="120" height="46" rx="5"/>
+          <text class="t m" x="230" y="63" text-anchor="middle">parse</text>
+          <rect class="box" x="330" y="35" width="120" height="46" rx="5"/>
+          <text class="t m" x="390" y="63" text-anchor="middle">chunk</text>
+          <rect class="box" x="490" y="35" width="150" height="46" rx="5"/>
+          <text class="t m" x="565" y="57" text-anchor="middle">embed</text>
+          <text class="t s" x="565" y="73" text-anchor="middle">bge-m3</text>
+          <rect class="box db" x="700" y="25" width="200" height="66" rx="5"/>
+          <text class="t b" x="800" y="52" text-anchor="middle">Postgres · chunks</text>
+          <text class="t s" x="800" y="70" text-anchor="middle">2,456 rows · vector(1024)</text>
+          <line class="arrow" x1="130" y1="58" x2="168" y2="58" marker-end="url(#b1)"/>
+          <line class="arrow" x1="290" y1="58" x2="328" y2="58" marker-end="url(#b1)"/>
+          <line class="arrow" x1="450" y1="58" x2="488" y2="58" marker-end="url(#b1)"/>
+          <line class="arrow" x1="640" y1="58" x2="698" y2="58" marker-end="url(#b1)"/>
+
+          <rect class="zoneB" x="190" y="130" width="560" height="150" rx="8"/>
+          <text class="t zoneb" x="206" y="150">THIS STEP · per question</text>
+          <rect class="box" x="10" y="190" width="140" height="50" rx="5"/>
+          <text class="t m" x="80" y="212" text-anchor="middle">POST /ask</text>
+          <text class="t s" x="80" y="228" text-anchor="middle">Step 6</text>
+          <rect class="box hi" x="220" y="180" width="200" height="70" rx="5"/>
+          <text class="t m acc" x="320" y="207" text-anchor="middle">retrieve()</text>
+          <text class="t s" x="320" y="225" text-anchor="middle">NFKC → embed with</text>
+          <text class="t s" x="320" y="240" text-anchor="middle">the same bge-m3</text>
+          <rect class="box hi" x="500" y="180" width="220" height="70" rx="5"/>
+          <text class="t m acc" x="610" y="207" text-anchor="middle">nearest k chunks</text>
+          <text class="t s" x="610" y="225" text-anchor="middle">ORDER BY embedding &lt;=&gt; q</text>
+          <text class="t s" x="610" y="240" text-anchor="middle">LIMIT k</text>
+          <rect class="box" x="810" y="190" width="180" height="50" rx="5"/>
+          <text class="t m" x="900" y="212" text-anchor="middle">generate_answer()</text>
+          <text class="t s" x="900" y="228" text-anchor="middle">Step 8</text>
+          <line class="arrow" x1="150" y1="215" x2="218" y2="215" marker-end="url(#b1)"/>
+          <text class="t s" x="184" y="207" text-anchor="middle">question</text>
+          <line class="arrow" x1="420" y1="215" x2="498" y2="215" marker-end="url(#b1)"/>
+          <text class="t s" x="459" y="207" text-anchor="middle">vector</text>
+          <line class="arrow" x1="720" y1="215" x2="808" y2="215" marker-end="url(#b1)"/>
+          <text class="t s" x="764" y="207" text-anchor="middle">chunks</text>
+          <path class="arrow" d="M800,91 V140 H610 V178" marker-end="url(#b1)"/>
+          <text class="t s" x="810" y="120">searched</text>
+        </svg>
+      </div>
+      <figcaption>Top row: done once per document set. Bottom row: done for every question, in milliseconds. The two rows only meet if both sides used the same model and the same text normalisation (NFKC).</figcaption>
+    </figure>
+  </section>
+
+  <!-- 2 -->
+  <section id="how">
+    <span class="eyebrow">2 · How it works</span>
+    <h2>Load once, search per question, measure before tuning</h2>
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 1000 330" role="img" aria-label="At API startup the lifespan loads bge-m3 once and checks that the table's embed_model matches EMBED_MODEL. Per request the route opens a database connection and calls retrieve(question, model, conn): NFKC normalise, encode to a normalised 1024-number vector, run the ORDER BY distance LIMIT k query, map rows to RetrievedChunk, closest first." style="min-width:760px">
+          <defs>
+            <marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <rect class="appzone" x="10" y="10" width="300" height="310" rx="6"/>
+          <text class="t zone" x="26" y="32">ONCE · API startup (lifespan)</text>
+          <rect class="box" x="30" y="50" width="260" height="46" rx="4"/>
+          <text class="t m" x="160" y="72" text-anchor="middle">load bge-m3</text>
+          <text class="t s" x="160" y="88" text-anchor="middle">~10 s · ~2.5 GB GPU</text>
+          <rect class="box" x="30" y="116" width="260" height="46" rx="4"/>
+          <text class="t m" x="160" y="138" text-anchor="middle">check embed_model</text>
+          <text class="t s" x="160" y="154" text-anchor="middle">table = EMBED_MODEL, else stop</text>
+          <rect class="box" x="30" y="182" width="260" height="40" rx="4"/>
+          <text class="t m" x="160" y="207" text-anchor="middle">app.state.model</text>
+          <line class="arrow" x1="160" y1="96" x2="160" y2="114" marker-end="url(#b2)"/>
+          <line class="arrow" x1="160" y1="162" x2="160" y2="180" marker-end="url(#b2)"/>
+
+          <rect class="zoneB" x="340" y="10" width="650" height="310" rx="8"/>
+          <text class="t zoneb" x="356" y="32">EVERY QUESTION · retrieve(question, model, conn)</text>
+          <rect class="box" x="360" y="50" width="280" height="40" rx="4"/>
+          <text class="t m" x="500" y="75" text-anchor="middle">route: open connection</text>
+          <rect class="box hi" x="360" y="104" width="280" height="40" rx="4"/>
+          <text class="t m" x="500" y="129" text-anchor="middle">NFKC: "m³/h" → "m3/h"</text>
+          <rect class="box hi" x="360" y="158" width="280" height="40" rx="4"/>
+          <text class="t m" x="500" y="183" text-anchor="middle">encode → 1,024 numbers, length 1</text>
+          <rect class="box hi" x="360" y="212" width="280" height="40" rx="4"/>
+          <text class="t m" x="500" y="237" text-anchor="middle">SQL: ORDER BY &lt;=&gt; LIMIT k</text>
+          <rect class="box hi" x="360" y="266" width="280" height="40" rx="4"/>
+          <text class="t m" x="500" y="291" text-anchor="middle">rows → RetrievedChunk[]</text>
+          <line class="arrow" x1="500" y1="90" x2="500" y2="102" marker-end="url(#b2)"/>
+          <line class="arrow" x1="500" y1="144" x2="500" y2="156" marker-end="url(#b2)"/>
+          <line class="arrow" x1="500" y1="198" x2="500" y2="210" marker-end="url(#b2)"/>
+          <line class="arrow" x1="500" y1="252" x2="500" y2="264" marker-end="url(#b2)"/>
+          <path class="arrow" d="M290,202 H330 V178 H358" marker-end="url(#b2)"/>
+          <text class="t s" x="312" y="170">model</text>
+
+          <text class="t s" x="670" y="129">same rule as parse.py (Step 3)</text>
+          <text class="t s" x="670" y="183">same model + normalise as embed.py</text>
+          <text class="t s" x="670" y="230">exact search, no index:</text>
+          <text class="t s" x="670" y="245">milliseconds at 2,456 rows</text>
+          <text class="t s" x="670" y="291">closest first, with distance</text>
+        </svg>
+      </div>
+      <figcaption>Left: what happens once when the API starts (R1). Right: what happens for each question. The highlighted boxes are the body of <code>retrieve()</code>, Ricardo's code. The eval (Step 10) loads its own model and calls the same function without a server.</figcaption>
+    </figure>
+
+    <h3>How the numbers decide top-k, re-ranking and the fixes (R2, R4, R5)</h3>
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 1000 170" role="img" aria-label="Measurement loop: the dev query set, each with an expected document and page, runs through retrieve with a large k. The script records the rank of the right page per query and computes hit@1, hit@3, hit@5, hit@k and MRR, and lists what outranked the right page. From those numbers top-k is chosen and fixes are decided; any change goes back through the same measurement." style="min-width:760px">
+          <defs>
+            <marker id="b3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <rect class="box file" x="10" y="50" width="170" height="56" rx="5"/>
+          <text class="t b" x="95" y="74" text-anchor="middle">dev query set</text>
+          <text class="t s" x="95" y="92" text-anchor="middle">question → doc + page</text>
+          <rect class="box hi" x="230" y="50" width="160" height="56" rx="5"/>
+          <text class="t m acc" x="310" y="74" text-anchor="middle">retrieve()</text>
+          <text class="t s" x="310" y="92" text-anchor="middle">k = 20 for measuring</text>
+          <rect class="box" x="440" y="50" width="190" height="56" rx="5"/>
+          <text class="t b" x="535" y="74" text-anchor="middle">rank of right page</text>
+          <text class="t s" x="535" y="92" text-anchor="middle">+ what outranked it</text>
+          <rect class="box" x="680" y="50" width="140" height="56" rx="5"/>
+          <text class="t m" x="750" y="74" text-anchor="middle">hit@1/3/5/k</text>
+          <text class="t m" x="750" y="92" text-anchor="middle">MRR</text>
+          <rect class="box" x="860" y="50" width="130" height="56" rx="5"/>
+          <text class="t b" x="925" y="74" text-anchor="middle">decide</text>
+          <text class="t s" x="925" y="92" text-anchor="middle">k · fixes · rerank</text>
+          <line class="arrow" x1="180" y1="78" x2="228" y2="78" marker-end="url(#b3)"/>
+          <line class="arrow" x1="390" y1="78" x2="438" y2="78" marker-end="url(#b3)"/>
+          <line class="arrow" x1="630" y1="78" x2="678" y2="78" marker-end="url(#b3)"/>
+          <line class="arrow" x1="820" y1="78" x2="858" y2="78" marker-end="url(#b3)"/>
+          <path class="arrow" d="M925,106 V145 H310 V108" marker-end="url(#b3)"/>
+          <text class="t s" x="617" y="138" text-anchor="middle">any change is re-measured on the same set</text>
+        </svg>
+      </div>
+      <figcaption>hit@k: share of questions whose right page is in the top k. MRR (mean reciprocal rank): 1 if the right page is first, ½ if second, ⅓ if third, averaged. Tuning happens on this dev set only, so the Step 10 eval stays an honest test (R6).</figcaption>
+    </figure>
+  </section>
+
+  <!-- 3 -->
+  <section id="substeps">
+    <span class="eyebrow">3 · Sub-steps</span>
+    <h2>Measure before wiring, decide from the numbers</h2>
+    <div class="phases">
+      <div class="phase">
+        <h3>Prepare</h3>
+        <div class="step"><span class="n">1 · done</span><span class="name">Branch + config</span><span class="out"><code>RETRIEVE_TOP_K</code></span></div>
+        <div class="step"><span class="n">2 · done</span><span class="name">Dev query set</span><span class="out">19 queries in <code>eval/retrieval_dev.jsonl</code></span></div>
+      </div>
+      <div class="phase">
+        <h3>Build</h3>
+        <div class="step"><span class="n">3 · done</span><span class="name">retrieve() body</span><span class="out">Ricardo</span></div>
+        <div class="step"><span class="n">4 · done</span><span class="name">Measurement script</span><span class="out">Claude Code (PAIR): rank, hit@k, MRR</span></div>
+      </div>
+      <div class="phase">
+        <h3>Measure</h3>
+        <div class="step"><span class="n">5 · done</span><span class="name">Run and decide</span><span class="out">k stays 8; contents pages stay</span></div>
+        <div class="step"><span class="n">6 · done</span><span class="name">Exact code search</span><span class="out">After the review: 188 codes, 0.51 → 0.98</span></div>
+      </div>
+      <div class="phase">
+        <h3>Wire</h3>
+        <div class="step"><span class="n">7 · done</span><span class="name">API wiring</span><span class="out">lifespan, model check, connection, DB-down, fakes</span></div>
+        <div class="step"><span class="n">8 · done</span><span class="name">Retrieval logging</span><span class="out">chunks, distances, time at DEBUG</span></div>
+      </div>
+      <div class="phase">
+        <h3>Close</h3>
+        <div class="step"><span class="n">9 · done</span><span class="name">Docs</span><span class="out"><code>docs/retrieval.md</code></span></div>
+        <div class="step todo"><span class="n">10 · ready to merge</span><span class="name">Understanding check + merge</span><span class="out">Into <code>develop</code></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="decisions">
+    <span class="eyebrow">4 · Decisions and edge cases</span>
+    <h2>Agreed before starting (2026-12-03) and from the numbers (2026-12-29)</h2>
+    <div class="subs">
+      <article class="sub">
+        <header><span class="n">Planning</span><h3>Step-level decisions</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>#</th><th>Decision</th><th>Instead of</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>R1</td><td><code>retrieve(question, model, conn)</code>: model loaded once in the API's <code>lifespan</code>, connection opened per request, both passed in</td><td>Hidden module cache; a <code>Retriever</code> class with a pool</td><td>Explicit and testable; the eval calls it the same way. Per-request connect costs milliseconds; a pool is the upgrade for a client that needs it</td></tr>
+            <tr><td>R2</td><td><code>RETRIEVE_TOP_K=8</code> in config, tuned from the hit@k curve</td><td>5; 10+</td><td>Room for TOC and other-brand chunks that take slots; ~2–4k input tokens per question in Step 8</td></tr>
+            <tr><td>R3</td><td>No distance threshold: always return the top k; Step 8 decides <code>found</code></td><td>A distance cut-off</td><td>Step 5: the unanswerable question (0.408) sat inside the answered range (0.297–0.435)</td></tr>
+            <tr><td>R4</td><td>No re-ranking or hybrid search to start; fault-code queries in the dev set to test the weak spot</td><td>Cross-encoder re-ranker; Postgres full-text + vector</td><td>Add complexity only where the numbers show misses. For exact codes, hybrid search is the likelier fix</td></tr>
+            <tr><td>R5</td><td>TOC chunks, very short chunks, other brands, <code>unsure</code>: measure first, fix what shows up</td><td>Fix all now</td><td>Each fix means re-chunking and re-embedding; the script shows which ones cost hits</td></tr>
+            <tr><td>R6</td><td>Separate dev set (~14 queries) for tuning; Step 10's 20 eval questions kept apart</td><td>One set of 20 for both</td><td>Tuning on the eval questions would inflate the 16/20 score</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">2</span><h3>Dev query set (confirmed by Ricardo)</h3></header>
+        <p>Q1–Q6 are the Step 5 sanity questions. Q7–Q14 were drafted from the chunks of 8 other manuals, each with the page the answer is on. Q15–Q19 were added on 2026-12-29, because only two questions tested fault codes. Tags show what each query is there to test.</p>
+        <div class="tableWrap"><table class="qset">
+          <thead><tr><th>#</th><th>Question</th><th>Expected</th><th>Tests</th></tr></thead>
+          <tbody>
+            <tr><td>Q1</td><td>What's the max liquid temperature for the SEG?</td><td><code>grundfos_seg</code> p.28</td><td><span class="tag">table</span> <span class="tag">other brands compete</span></td></tr>
+            <tr><td>Q2</td><td>How often do I change the oil on a SEG and how much does it take?</td><td><code>grundfos_seg</code> p.22</td><td><span class="tag">table</span></td></tr>
+            <tr><td>Q3</td><td>My SEG starts but the breaker trips after a short time, what should I check?</td><td><code>grundfos_seg</code> p.26</td><td><span class="tag">TOC competes</span></td></tr>
+            <tr><td>Q4</td><td>What's the lowest speed I can run a SEG at on a VFD?</td><td><code>grundfos_seg</code> p.16</td><td><span class="tag">synonym</span></td></tr>
+            <tr><td>Q5</td><td>How long can the SEG run if it's not fully submerged?</td><td><code>grundfos_seg</code> p.28 or p.18</td><td><span class="tag">two valid pages</span></td></tr>
+            <tr><td>Q6</td><td>What's the part number for the SEG grinder ring?</td><td>none (not in the manual)</td><td><span class="tag">no answer</span></td></tr>
+            <tr><td>Q7</td><td>How many times per hour can I start a 5.5 kW Lowara e-SV pump?</td><td><code>lowara_e_sv</code> p.47</td><td><span class="tag">table lookup</span></td></tr>
+            <tr><td>Q8</td><td>A Grundfos CM pump sits unused in an unheated shed over winter. How do I keep it from freezing?</td><td><code>grundfos_cm</code> p.10</td><td><span class="tag">paraphrase</span> (manual says "frost")</td></tr>
+            <tr><td>Q9</td><td>The Grundfos CUE shows alarm code 7. What should I check?</td><td><code>grundfos_cue</code> p.9</td><td><span class="tag">bare code</span></td></tr>
+            <tr><td>Q10</td><td>The Wilo EFC frequency converter shows ALARM 30. What does it mean?</td><td><code>wilo_efc</code> p.44</td><td><span class="tag">code</span> <span class="tag">other brand has the same alarm</span> (CUE p.11)</td></tr>
+            <tr><td>Q11</td><td>The LED on a Wilo Yonos PICO is red and the pump won't restart by itself. How do I restart it?</td><td><code>wilo_yonos_pico</code> p.20</td><td><span class="tag">troubleshooting</span></td></tr>
+            <tr><td>Q12</td><td>The oil drained from a KSB Amarex N is contaminated with the pumped fluid. What does that mean?</td><td><code>ksb_amarex_n</code> p.8</td><td><span class="tag">messy extraction</span> (two columns interleaved, missing spaces)</td></tr>
+            <tr><td>Q13</td><td>What fluid temperature range is the KSB Ixo N rated for?</td><td><code>ksb_ixo_n</code> p.20</td><td><span class="tag">table</span> <span class="tag">same question as Q1, other brand</span></td></tr>
+            <tr><td>Q14</td><td>How do I reset an error on a Lowara e-SV HydrovarX?</td><td><code>lowara_e_sv_hydrovarx</code> p.27</td><td><span class="tag">near-duplicate manual</span> (e-SHE/SHS HydrovarX)</td></tr>
+            <tr><td>Q15</td><td>A Wilo Stratos PICO-Z shows E030. What's wrong?</td><td><code>wilo_stratos_pico_z</code> p.22</td><td><span class="tag">code</span> <span class="tag">similar model has the same code</span> (Stratos-D-Z E30)</td></tr>
+            <tr><td>Q16</td><td>What does E38 mean on a Wilo Stratos-D-Z?</td><td><code>wilo_stratos_d_z</code> p.43</td><td><span class="tag">code</span> <span class="tag">code listed elsewhere without explanation</span> (p.45, p.46)</td></tr>
+            <tr><td>Q17</td><td>My Wilo Stratos MAXO-D-Z stopped with error E407. What should I check?</td><td><code>wilo_stratos_maxo_d_z</code> p.144</td><td><span class="tag">code</span> <span class="tag">code written differently</span> (table says 407)</td></tr>
+            <tr><td>Q18</td><td>The Grundfos Hydro MPC shows alarm 215. What does it mean?</td><td><code>grundfos_hydro_mpc</code> p.30</td><td><span class="tag">code</span> <span class="tag">messy extraction</span></td></tr>
+            <tr><td>Q19</td><td>The display of my Grundfos solar surface pump shows fault code 56. What is it?</td><td><code>grundfos_solar_surface</code> p.33</td><td><span class="tag">code</span> <span class="tag">messy extraction</span></td></tr>
+          </tbody>
+        </table></div>
+        <p>Stored as <code>eval/retrieval_dev.jsonl</code>: one JSON object per line with <code>id</code>, <code>question</code>, <code>expected</code> (list of <code>{doc_id, page}</code>; two for Q5, none for Q6) and <code>tests</code> (the tags above, to group results by weak spot).</p>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">3</span><h3>retrieve(): the body Ricardo writes</h3></header>
+        <p><code>retrieve(question, model, conn, top_k=RETRIEVE_TOP_K) -&gt; list[RetrievedChunk]</code></p>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Change:</strong> <code>top_k</code> parameter added to R1's signature, default from config</td><td>The measurement script needs k=20 without editing config</td></tr>
+            <tr><td>Sort by distance, then <code>chunk_id</code></td><td>Equal distances (duplicate manual text) always come back in the same order: "consistently" in the done-when</td></tr>
+            <tr><td><code>model.encode(text, normalize_embeddings=True)</code>, same as <code>embed.py</code></td><td>Same model, same normalisation, or the coordinates don't line up</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td><code>top_k</code> below 1</td><td><span class="pill now">now</span> <code>ValueError</code> (LIMIT 0 returns nothing, LIMIT -1 is a Postgres error)</td></tr>
+            <tr><td>Typed <code>m³/h</code> vs stored <code>m3/h</code></td><td><span class="pill now">now</span> NFKC before embedding</td></tr>
+            <tr><td>Empty table</td><td><span class="pill now">now</span> returns <code>[]</code>; Step 8 answers "not found"</td></tr>
+            <tr><td>Empty question from a direct caller</td><td><span class="pill deferred">deferred</span> the API rejects it with 422; the eval reads a fixed file</td></tr>
+            <tr><td>Table built with another model</td><td><span class="pill deferred">deferred</span> sub-step 7: startup check</td></tr>
+            <tr><td>Database down</td><td><span class="pill deferred">deferred</span> sub-step 7: clear error from the API</td></tr>
+            <tr><td>Many threads sharing one model</td><td><span class="pill deferred">deferred</span> sub-step 7</td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>Found while building:</strong> PyCharm flagged <code>Vector(vector)</code>: it inferred the encoded question as a 2-D <code>bool</code> array (sentence-transformers declares <code>encode()</code> as returning a union, and <code>np.asarray</code>'s overloads resolve it wrongly). At runtime it is a 1-D <code>float32</code> array of 1,024. Fix: pass the NumPy array straight to the query (pgvector's psycopg pattern; <code>register_vector</code> already teaches psycopg to send it), keeping <code>np.asarray</code> so it is always an array. Same results, checked.</p>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">4</span><h3>Measurement script</h3></header>
+        <p><code>uv run python -m doc_assistant_demo.measure_retrieval</code>: runs the 19 dev queries to depth <code>RETRIEVE_EVAL_K=20</code>, prints each query's rank and what outranked the right page, then hit@1/3/5/8/20 and MRR.</p>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>Query with no expected page (Q6)</td><td><span class="pill now">now</span> prints its top hit and distance; left out of hit@k and MRR</td></tr>
+            <tr><td>Right page not in the top 20</td><td><span class="pill now">now</span> a miss: counts 0 in every hit@k and in MRR</td></tr>
+            <tr><td>Two valid pages (Q5)</td><td><span class="pill now">now</span> the better-ranked one counts</td></tr>
+            <tr><td>Typo in an expected <code>doc_id</code></td><td><span class="pill now">now</span> checked against the table before searching; otherwise it would be a silent permanent miss</td></tr>
+            <tr><td>Bad or empty dev file</td><td><span class="pill now">now</span> fails naming the line, like <code>load_chunks</code></td></tr>
+            <tr><td>Expected page written as text (<code>"28"</code>)</td><td><span class="pill now">now</span> caught by the same check, compared in Python: Postgres can convert <code>"28"</code> to 28 and hide it</td></tr>
+            <tr><td><code>RETRIEVE_TOP_K</code> above <code>RETRIEVE_EVAL_K</code></td><td><span class="pill now">now</span> <code>ValueError</code>: it would score positions that were never fetched</td></tr>
+            <tr><td>Long outranking lists</td><td><span class="pill now">now</span> shows the first 5</td></tr>
+            <tr><td>Table embedded with another model</td><td><span class="pill deferred">deferred</span> sub-step 7: startup check</td></tr>
+            <tr><td>Saving results to compare runs</td><td><span class="pill deferred">deferred</span> redirect the output to a file if needed; Step 10 logs eval runs</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">5</span><h3>Decisions from the numbers (2026-12-29)</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>#</th><th>Decision</th><th>Instead of</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>R2</td><td>Keep <code>RETRIEVE_TOP_K=8</code></td><td>3 or 5</td><td>All 18 right pages are in the top 8. Q19 came 6th, so 5 would lose it. Revisit in Step 10</td></tr>
+            <tr><td>R4</td><td><strong>Replaced the same day, see sub-step 6.</strong> No re-ranking or keyword search for now</td><td>Add either one now</td><td>Rule set before the second run: change only if a code question fell outside the top 8. None of the 7 did, which was too few to notice the problem</td></tr>
+            <tr><td>R5</td><td>Keep contents pages; no fix for very short chunks or other brands</td><td>Drop contents pages; minimum length; brand filter</td><td>Contents pages cost one position in two questions (Q3, Q19), not a miss, and some also hold real text (SEG p.4). The other two never outranked a right page</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">6</span><h3>Exact code search (2026-12-29, after the review)</h3></header>
+        <p>The reviewer asked about all 188 codes in three manuals: the right table was in the top 8 for only 61%. Now, if the question has a code, up to 5 of the 8 places go to the closest chunks containing that exact code; the rest are found by meaning.</p>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Decision</th><th>Instead of</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>5 of the 8 places for code matches</td><td>All 8</td><td>"30" also appears as "30 seconds". Those chunks would push out pages that don't mention the code, such as how to reset an alarm</td></tr>
+            <tr><td>In SQL, over all chunks</td><td>Only the closest 50</td><td>Some right tables were at positions 250 to 300</td></tr>
+            <tr><td>188-code check kept in <code>measure_retrieval.py</code></td><td>One-off</td><td>Seven code questions hid the problem</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>"5.5 kW", "30 seconds after an alarm"</td><td><span class="pill now">now</span> ignored: a plain number counts only right after <em>alarm</em>, <em>error</em>, <em>fault</em>, <em>warning</em> or <em>code</em></td></tr>
+            <tr><td>E407 and 407, E30 and E030</td><td><span class="pill now">now</span> the letter and leading zeros are ignored</td></tr>
+            <tr><td>"alarms 30, 33 and 35"</td><td><span class="pill now">now</span> all three are searched</td></tr>
+            <tr><td>"The CUE shows 13"</td><td><span class="pill deferred">deferred</span> any number could then be a code</td></tr>
+            <tr><td>Portuguese words ("alarme", "avaria")</td><td><span class="pill deferred">deferred</span> the word list is a setting</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">7</span><h3>API wiring (design confirmed 2026-12-29)</h3></header>
+        <p>At startup, once: check the table's model, then load bge-m3. Per question: open a connection, <code>retrieve()</code>, close it, then <code>generate_answer()</code>, so no connection stays open during the slow Claude call.</p>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Decision</th><th>Instead of</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>No lock around the model</td><td><code>threading.Lock</code></td><td>200 questions on 10 and on 40 threads: no errors, same vectors as one by one</td></tr>
+            <tr><td>Refuse to start if the database is down</td><td>Start and answer 503 until it's back</td><td>The table can't be checked without it. To look at again in Step 11 with Docker's restart policy</td></tr>
+            <tr><td><code>lifespan</code> function loads the model once</td><td>The newer lifespan dependency</td><td>FastAPI 0.165.1 accepts the newer form but ignores it: it ran the loading step on every request</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>Table embedded with another model</td><td><span class="pill now">now</span> the API refuses to start</td></tr>
+            <tr><td><code>chunks</code> table missing or empty</td><td><span class="pill now">now</span> refuses to start and says to run <code>embed</code></td></tr>
+            <tr><td>Database down during a question</td><td><span class="pill now">now</span> 503 <code>database_unavailable</code>, in the usual error shape</td></tr>
+            <tr><td>Database not responding</td><td><span class="pill now">now</span> 5 s connection timeout in config (the default is 130 s)</td></tr>
+            <tr><td><code>CREATE EXTENSION</code> on every question</td><td><span class="pill now">now</span> only <code>embed.py</code> does it: it needs owner rights the API shouldn't have</td></tr>
+            <tr><td>Test fakes with outdated signatures</td><td><span class="pill now">now</span> fakes built from the real functions</td></tr>
+            <tr><td>Connection pool</td><td><span class="pill deferred">deferred</span> connecting takes about 13 ms</td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>Found while measuring:</strong> <code>localhost</code> tries an IPv6 address first, which hangs on this machine until the timeout. <code>127.0.0.1</code> connects in 0.01 s, so <code>POSTGRES_HOST</code> now uses it.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="results">
+    <span class="eyebrow">5 · Results</span>
+    <h2>Matching exact codes finds the right fault table for 98% of codes listed in tables, up from 51%</h2>
+    <p class="prose">Measured on 2026-12-29. The second run added five fault-code questions, so the test got harder; the search was the same. The third run has the exact code search.</p>
+    <div class="tableWrap"><table>
+      <thead><tr><th>Score</th><th>13 questions</th><th>18 questions</th><th>18, with exact codes</th></tr></thead>
+      <tbody>
+        <tr><td>hit@1</td><td>0.85</td><td>0.67</td><td>0.83</td></tr>
+        <tr><td>hit@3</td><td>1.00</td><td>0.94</td><td>1.00</td></tr>
+        <tr><td>hit@5</td><td>1.00</td><td>0.94</td><td>1.00</td></tr>
+        <tr><td>hit@8</td><td>1.00</td><td>1.00</td><td>1.00</td></tr>
+        <tr><td>hit@20</td><td>1.00</td><td>1.00</td><td>1.00</td></tr>
+        <tr><td>MRR</td><td>0.92</td><td>0.81</td><td>0.92</td></tr>
+      </tbody>
+    </table></div>
+    <div class="tableWrap"><table>
+      <thead><tr><th>Right fault table in the top 8</th><th>By meaning only</th><th>With exact codes</th></tr></thead>
+      <tbody>
+        <tr><td>Grundfos CUE (105 codes)</td><td>0.40</td><td>0.96</td></tr>
+        <tr><td>Wilo Stratos MAXO-D-Z (68 codes)</td><td>0.58</td><td>1.00</td></tr>
+        <tr><td>Wilo Stratos PICO-Z (15 codes)</td><td>1.00</td><td>1.00</td></tr>
+        <tr><td>All three: 188 codes, two questions each</td><td>0.51</td><td>0.98</td></tr>
+        <tr><td>Wilo EFC (74 alarms in running text; second review, not yet in our check)</td><td>0.49</td><td>0.82</td></tr>
+      </tbody>
+    </table></div>
+    <div class="findings">
+      <div class="finding"><strong>A small test hid a big problem</strong><p>All 7 code questions had their page in the top 8, yet about half of the 376 code questions missed theirs.</p><span class="to">→ Step 10: test each type of question with enough examples</span></div>
+      <div class="finding"><strong>Very common numbers are still missed at times</strong><p>CUE codes 1, 2, 10, 12, 24, 53 and 54: many chunks contain those numbers.</p><span class="to">→ Step 10: see if it matters</span></div>
+      <div class="finding"><strong>Every question names its product</strong><p>"What does alarm 30 mean?" has a different valid answer in several manuals. Search alone can't settle that.</p><span class="to">→ Step 8: decide what to answer</span></div>
+    </div>
+    <h3>The API with the real search (sub-step 7, 2026-12-29)</h3>
+    <div class="tableWrap"><table>
+      <thead><tr><th>Check</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>One question</td><td>0.26 s for the first, then about 0.07 s; answer text still a placeholder</td></tr>
+        <tr><td>10 different questions at once</td><td>all 200, slowest 0.2 s</td></tr>
+        <tr><td>Database lost while running</td><td>503 after 5 s; 200 again when it's back, no restart</td></tr>
+        <tr><td>Startup with another model, or no database</td><td>stops with a clear message, no model loaded</td></tr>
+        <tr><td>Old call <code>retrieve(question)</code> against the new fakes</td><td>7 tests fail, so signature drift can't hide any more</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Rank per question, before the exact code search (sub-step 5)</h3>
+    <p class="prose">With it, Q9, Q18 and Q19 are first and Q15 is second. The others didn't change.</p>
+    <div class="tableWrap"><table class="qset">
+      <thead><tr><th>Question</th><th>Rank</th><th>What outranked the right page</th></tr></thead>
+      <tbody>
+        <tr><td>Q1</td><td>1</td><td>–</td></tr>
+        <tr><td>Q2</td><td>1</td><td>–</td></tr>
+        <tr><td>Q3</td><td>2</td><td><code>grundfos_seg</code> p.4, the table of contents</td></tr>
+        <tr><td>Q4</td><td>1</td><td>–</td></tr>
+        <tr><td>Q5</td><td>1</td><td>–</td></tr>
+        <tr><td>Q6</td><td>no answer</td><td>top hit <code>grundfos_seg</code> p.22 at distance 0.408; not scored</td></tr>
+        <tr><td>Q7</td><td>1</td><td>–</td></tr>
+        <tr><td>Q8</td><td>1</td><td>–</td></tr>
+        <tr><td>Q9 (code)</td><td>2</td><td><code>grundfos_cue</code> p.11, same kind of table with alarms 32–41</td></tr>
+        <tr><td>Q10 (code)</td><td>1</td><td>–</td></tr>
+        <tr><td>Q11</td><td>1</td><td>–</td></tr>
+        <tr><td>Q12</td><td>1</td><td>–</td></tr>
+        <tr><td>Q13</td><td>1</td><td>–</td></tr>
+        <tr><td>Q14</td><td>1</td><td>–</td></tr>
+        <tr><td>Q15 (code)</td><td>3</td><td><code>wilo_stratos_pico_z</code> p.21, <code>wilo_stratos_d_z</code> p.46</td></tr>
+        <tr><td>Q16 (code)</td><td>2</td><td><code>wilo_stratos_d_z</code> p.46, lists the code without explaining it</td></tr>
+        <tr><td>Q17 (code)</td><td>1</td><td>–</td></tr>
+        <tr><td>Q18 (code)</td><td>2</td><td><code>grundfos_hydro_mpc</code> p.29</td></tr>
+        <tr><td>Q19 (code)</td><td>6</td><td><code>grundfos_solar_surface</code> p.4, p.18, p.16; <code>grundfos_hydro_mpc</code> p.28; <code>grundfos_cue</code> p.27</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- 6 -->
+  <section id="checks">
+    <span class="eyebrow">6 · Understanding checks</span>
+    <h2>Explained back, then corrected</h2>
+    <p class="prose">Sub-steps 4 (measurement script) and 7 (API wiring), then the whole step. All 2026-12-29.</p>
+    <div class="qa">
+      <div class="q">
+        <span class="ask">Buyer: "The right page was in the top 8 for 85% of the questions. So it gives the right answer 85% of the time?"</span>
+        <blockquote>No, the right page is in the top 8 results 85% of the time. It doesn't say the correct answer is returned 85% of the time.</blockquote>
+        <div class="fix"><span class="verdict ok">correct</span><p>Finding the page and answering from it are two separate things.</p></div>
+        <p class="client">"Claude still has to read that page and write the answer. We test that separately, on 20 questions checked for the right answer and the right page."</p>
+      </div>
+      <div class="q">
+        <span class="ask">Buyer: "Both versions find the right page 75% of the time. Why is A better?" (MRR 0.63 against 0.12)</span>
+        <blockquote>A has a 63% chance of the right page coming first, B only 12%. If we send Claude fewer results to cut costs, A is more likely to still include it.</blockquote>
+        <div class="fix"><span class="verdict part">conclusion right, number misread</span><p>MRR is an average score (1st = 1, 2nd = 0.5, 3rd = 0.33), not a chance of coming first. Use hit@k with a buyer.</p></div>
+        <p class="client">"Both find it in the top 8 equally often, but A puts it nearer the top. With only the top 3, A still has it for 75% of the questions and B for none."</p>
+      </div>
+      <div class="q">
+        <span class="ask">Buyer: "How would you test it on our manuals?"</span>
+        <blockquote>They just need to give their questions and their files.</blockquote>
+        <div class="fix"><span class="verdict part">one part missing</span><p>The correct pages are also needed. Without them there are results, but nothing to score them against.</p></div>
+        <p class="client">"We load your manuals, and one of your technicians gives us 15 to 20 real questions with the manual and page where each answer is. Then we measure how often the system finds those pages."</p>
+      </div>
+      <div class="q">
+        <span class="ask">Buyer: "100% in the top 3. So it will always find the right page in our manuals too?"</span>
+        <blockquote>All our questions mention the component or the manual, so it's not reliable.</blockquote>
+        <div class="fix"><span class="verdict ok">main point right</span><p>"Not reliable" goes too far: it's a good first sign on a small test.</p></div>
+        <p class="client">"It's a good first sign, not a guarantee. We'd run the same test on your manuals, with questions the way your technicians ask them."</p>
+      </div>
+      <div class="q">
+        <span class="ask">Code: what happens if <code>enumerate(..., start=1)</code> becomes <code>start=0</code>?</span>
+        <blockquote>Not sure at first. Then, on a second example: ranks [1, 3, None, 2], hit@3 shows 0.75 instead of 0.5, and MRR only crashes if a page came first.</blockquote>
+        <div class="fix"><span class="verdict ok">correct on the second example</span><p>MRR crashes on 1/0, which you notice. hit@k quietly counts the 9th place as a hit, which you don't: silent wrong numbers are the worse kind of bug.</p></div>
+      </div>
+      <div class="q">
+        <span class="ask">Buyer: "What happens if your database goes down mid-shift? Could my technicians get wrong answers?"</span>
+        <blockquote>The database isn't available, so you get an error.</blockquote>
+        <div class="fix"><span class="verdict ok">right, but answer the worry first</span><p>The manager asked about wrong answers, so start with the "no".</p></div>
+        <p class="client">"No. They get a clear 'temporarily unavailable, try again' message, never a made-up answer. When the database is back, the system works again by itself."</p>
+      </div>
+      <div class="q">
+        <span class="ask">Code: <code>EMBED_MODEL</code> is changed without running <code>embed.py</code> again. What happens?</span>
+        <blockquote>The question would be embedded with a different model, so the results wouldn't match it.</blockquote>
+        <div class="fix"><span class="verdict part">half: that is without the check</span><p>With <code>check_chunks_table</code> the API refuses to start. Fix: set <code>EMBED_MODEL</code> back, or run <code>embed.py</code> with the new model if the change is really wanted.</p></div>
+      </div>
+      <div class="q">
+        <span class="ask">Code: <code>generate_answer()</code> moves inside <code>with connect()</code>. What changes?</span>
+        <blockquote>The connection stays open during the slow Claude call.</blockquote>
+        <div class="fix"><span class="verdict ok">correct</span><p>Same answers, but Postgres allows about 100 connections: under load, new questions would get a 503.</p></div>
+      </div>
+      <div class="q">
+        <span class="ask">Buyer: "We already press Ctrl+F in the PDF. What does yours do that ours doesn't?"</span>
+        <blockquote>Find matches exact words, not meaning, and you need to know which document to open. Here you just ask: if the manual says frost and you ask about freezing, Ctrl+F won't find it.</blockquote>
+        <div class="fix"><span class="verdict ok">correct</span><p>Add the honest part before the buyer thinks of it.</p></div>
+        <p class="client">"For an exact code like E030, Ctrl+F is strong if you already have the right document open. That's also where our search is weakest today, and we measure it."</p>
+      </div>
+      <div class="q">
+        <span class="ask">Four wrong answers, read from the log: which part failed?</span>
+        <blockquote>B and C are the answer step, D is the search. A: not sure at first.</blockquote>
+        <div class="fix"><span class="verdict ok">correct after A was explained</span><p><strong>Right page not in the list: the search.</strong> No prompt can use a page Claude never got (A: p.9 missing; D: it was 11th). <strong>Right page in the list: the answer step</strong>, so work on the prompt (B: first, but another brand's page was used; C: 6th, answered "I don't know").</p></div>
+      </div>
+      <div class="q">
+        <span class="ask">hit@8 and hit@20 are both 1.00. Why not send Claude 20 chunks to be safe?</span>
+        <blockquote>It uses more resources and brings no advantage.</blockquote>
+        <div class="fix"><span class="verdict ok">correct</span><p>About 3,100 more input tokens per question for nothing on this test. The 100% covers our 18 questions only, so k is checked again in Step 10.</p></div>
+      </div>
+      <div class="q">
+        <span class="ask">Buyer: "Most of our questions are fault codes. Will it find the exact code on my display?"</span>
+        <blockquote>We search the documents for the exact code as well as its meaning, so there's a high chance of finding it.</blockquote>
+        <div class="fix"><span class="verdict ok">correct</span><p>Add the number and its limit.</p></div>
+        <p class="client">"Yes. We tested 188 codes from three manuals with clear fault tables, and found the right one about 98% of the time. In a fourth manual, where the alarms are in running text, it was about 82%. We'd run the same check on your manuals before you rely on it."</p>
+      </div>
+      <div class="q">
+        <span class="ask">Code: the filter <code>if row[0] not in code_ids</code> is removed. What happens?</span>
+        <blockquote>We would get duplicate rows and miss other rows.</blockquote>
+        <div class="fix"><span class="verdict ok">correct</span><p>Up to 5 of the 8 places wasted, and Claude is paid to read the same text twice.</p></div>
+      </div>
+    </div>
+  </section>
+</main>

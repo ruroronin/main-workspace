@@ -1,0 +1,576 @@
+<title>Step 6 · FastAPI Backend Skeleton</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column (~70ch) with wide figures; engineering-notebook feel, water-blue accent for "this step". */
+:root {
+  --bg: #f4f6f7;
+  --surface: #ffffff;
+  --fg: #18212a;
+  --muted: #56636e;
+  --line: #d3dade;
+  --accent: #0d6a88;
+  --accent-soft: #dcedf3;
+  --warn: #a8481a;
+  --warn-soft: #f7e6dc;
+  --ok: #2a7548;
+  --zone: #eceff1;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --surface: #182027; --fg: #e2e8ec; --muted: #97a3ad; --line: #2b353e;
+    --accent: #5cb8d6; --accent-soft: #15323c; --warn: #e38a57; --warn-soft: #3a2419; --ok: #6cc290; --zone: #1d262e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #182027; --fg: #e2e8ec; --muted: #97a3ad; --line: #2b353e;
+  --accent: #5cb8d6; --accent-soft: #15323c; --warn: #e38a57; --warn-soft: #3a2419; --ok: #6cc290; --zone: #1d262e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15.5px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2rem 4rem;
+}
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 3rem; }
+.prose { max-width: 70ch; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; margin: 0; }
+h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--zone); padding: 0.05em 0.35em; border-radius: 3px; }
+a { color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 1rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+header { display: flex; flex-direction: column; gap: 0.75rem; border-bottom: 1px solid var(--line); padding-bottom: 1.5rem; }
+.meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; color: var(--muted); font-size: 0.92rem; }
+.pill { display: inline-flex; align-items: center; gap: 0.35em; font-family: var(--font-mono); font-size: 0.75rem; padding: 0.1em 0.55em; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.done { color: var(--ok); }
+.pill.deferred { color: var(--warn); }
+.pill.now { color: var(--accent); }
+.doneWhen { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0.9rem 1.1rem; max-width: 70ch; }
+.doneWhen ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.figScroll { overflow-x: auto; }
+figure svg { display: block; width: 100%; height: auto; color: var(--fg); font-family: var(--font-body); }
+figcaption { color: var(--muted); font-size: 0.9rem; max-width: 75ch; }
+svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+svg .box.hi { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+svg .box.file { stroke-dasharray: 4 3; }
+svg .box.db { fill: var(--zone); }
+svg .zoneA { fill: var(--zone); stroke: none; }
+svg .zoneB { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg .t { fill: currentColor; font-size: 13px; }
+svg .t.b { font-weight: 600; }
+svg .t.s { font-size: 11.5px; fill: var(--muted); }
+svg .t.m { font-family: var(--font-mono); font-size: 12.5px; }
+svg .t.acc { fill: var(--accent); }
+svg .t.warn { fill: var(--warn); }
+svg .t.zone { font-size: 12px; font-weight: 600; fill: var(--muted); }
+svg .t.zoneb { font-size: 12px; font-weight: 600; fill: var(--accent); }
+svg .arrow { stroke: currentColor; stroke-width: 1.4; fill: none; }
+svg .arrowhead { fill: currentColor; }
+svg .axis { stroke: var(--muted); stroke-width: 1; }
+svg .band { fill: var(--accent-soft); }
+svg .dot { fill: var(--accent); }
+svg .dot.warn { fill: var(--warn); }
+
+/* Sub-step flow */
+.phases { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.9rem; }
+.phase { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; position: relative; }
+.phase h3 { font-size: 0.82rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; }
+.phase:not(:last-child)::after { content: "→"; position: absolute; right: -0.8rem; top: 0; color: var(--muted); font-size: 0.9rem; }
+.step { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--ok); border-radius: 4px; padding: 0.5rem 0.65rem; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.step .n { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ok); }
+.step .name { font-weight: 600; font-size: 0.92rem; line-height: 1.3; }
+.step .out { font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
+@media (max-width: 760px) {
+  .phases { grid-template-columns: 1fr; }
+  .phase:not(:last-child)::after { content: "↓"; right: auto; left: 0; top: auto; bottom: -0.95rem; }
+}
+
+/* Decision cards */
+.subs { display: flex; flex-direction: column; gap: 1rem; }
+.sub { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+.sub > header { border: 0; padding: 0; gap: 0.1rem; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; }
+.sub > header .n { font-family: var(--font-mono); color: var(--muted); font-size: 0.85rem; }
+.tableWrap { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 0.86rem; }
+tr:last-child td { border-bottom: 0; }
+.label { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Understanding checks */
+.qa { display: flex; flex-direction: column; gap: 1.25rem; }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.15rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.q .ask { font-weight: 600; }
+.q blockquote { margin: 0; padding: 0.5rem 0.9rem; border-left: 3px solid var(--line); color: var(--fg); background: var(--zone); border-radius: 0 4px 4px 0; }
+.q .fix { display: flex; flex-direction: column; gap: 0.4rem; }
+.q .fix ul { margin: 0; padding-left: 1.2rem; }
+.q .client { border-left: 3px solid var(--accent); padding: 0.4rem 0.9rem; background: var(--accent-soft); border-radius: 0 4px 4px 0; }
+.verdict { font-family: var(--font-mono); font-size: 0.78rem; }
+.verdict.ok { color: var(--ok); }
+.verdict.part { color: var(--warn); }
+
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.9rem; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--warn); border-radius: 4px; padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.finding .to { font-family: var(--font-mono); font-size: 0.78rem; color: var(--warn); }
+
+.pill.todo { color: var(--muted); }
+.step.todo { border-left-color: var(--line); }
+.step.todo .n { color: var(--muted); }
+.empty { color: var(--muted); font-style: italic; }
+svg .bar { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+svg .bar.wait { fill: var(--warn-soft); stroke: var(--warn); }
+svg .box.err { fill: var(--warn-soft); stroke: var(--warn); }
+svg .contract { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
+svg .appzone { fill: var(--zone); stroke: none; }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">doc-assistant-demo · Step 6 of 12</span>
+    <h1>Step 6 · FastAPI backend skeleton</h1>
+    <div class="meta">
+      <span><span class="pill now">● plan accepted</span></span>
+      <span>Branch <code>feature/api-skeleton</code> (to be cut from <code>develop</code>)</span>
+      <span>Started 2026-12-03</span>
+      <span>Boilerplate: Claude writes, Ricardo approves each diff</span>
+    </div>
+    <div class="doneWhen">
+      <span class="label">Done when</span>
+      <ul>
+        <li>The API runs locally.</li>
+        <li><code>/ask</code> returns a real response end-to-end (placeholder retrieval and generation are fine to start).</li>
+        <li>Errors return structured JSON, not raw tracebacks.</li>
+      </ul>
+    </div>
+  </header>
+
+  <!-- 1 -->
+  <section id="where">
+    <span class="eyebrow">1 · Where the feature sits</span>
+    <h2>A fixed contract in front, replaceable parts behind it</h2>
+    <p class="prose">The UI (Step 9) and the eval (Step 10) only ever see the request and the response of <code>POST /ask</code>. Behind that contract, this step wires two placeholder functions. Steps 7 and 8 replace their bodies with real retrieval and real answers, and nothing in front of the contract has to change.</p>
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 1000 270" role="img" aria-label="The React UI and the eval call POST /ask across a fixed contract. Inside the FastAPI app, the ask route calls retrieve, a stub until Step 7, then answer, a stub until Step 8, and returns request_id, answer, found and citations." style="min-width:760px">
+          <defs>
+            <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <rect class="box" x="10" y="45" width="150" height="50" rx="5"/>
+          <text class="t b" x="85" y="68" text-anchor="middle">React UI</text>
+          <text class="t s" x="85" y="84" text-anchor="middle">Step 9</text>
+          <rect class="box" x="10" y="155" width="150" height="50" rx="5"/>
+          <text class="t b" x="85" y="178" text-anchor="middle">Eval runner</text>
+          <text class="t s" x="85" y="194" text-anchor="middle">Step 10</text>
+
+          <line class="contract" x1="262" y1="20" x2="262" y2="250"/>
+          <text class="t b acc" x="262" y="14" text-anchor="middle">contract</text>
+
+          <rect class="appzone" x="300" y="20" width="690" height="230" rx="6"/>
+          <text class="t zone" x="316" y="40">FASTAPI APP · Step 6</text>
+
+          <rect class="box hi" x="320" y="105" width="150" height="50" rx="5"/>
+          <text class="t m acc" x="395" y="135" text-anchor="middle">POST /ask</text>
+
+          <rect class="box" x="560" y="60" width="170" height="50" rx="5"/>
+          <text class="t m" x="645" y="82" text-anchor="middle">retrieve()</text>
+          <text class="t s warn" x="645" y="99" text-anchor="middle">stub → Step 7</text>
+          <rect class="box" x="800" y="60" width="170" height="50" rx="5"/>
+          <text class="t m" x="885" y="82" text-anchor="middle">answer()</text>
+          <text class="t s warn" x="885" y="99" text-anchor="middle">stub → Step 8</text>
+
+          <line class="arrow" x1="160" y1="75" x2="318" y2="120" marker-end="url(#a1)"/>
+          <line class="arrow" x1="160" y1="175" x2="318" y2="142" marker-end="url(#a1)"/>
+          <text class="t s" x="190" y="125">POST /ask</text>
+          <text class="t s" x="190" y="139">{question}</text>
+
+          <line class="arrow" x1="470" y1="120" x2="558" y2="90" marker-end="url(#a1)"/>
+          <text class="t s" x="500" y="94" text-anchor="middle">question</text>
+          <line class="arrow" x1="730" y1="85" x2="798" y2="85" marker-end="url(#a1)"/>
+          <text class="t s" x="764" y="76" text-anchor="middle">chunks</text>
+          <path class="arrow" d="M885,110 V190 H395 V157" marker-end="url(#a1)"/>
+          <text class="t s" x="640" y="206" text-anchor="middle">answer, found, citations</text>
+          <text class="t s" x="316" y="238">response: {request_id, answer, found, citations: [{doc_id, page}]}</text>
+        </svg>
+      </div>
+      <figcaption>The dashed line is what this step fixes. Everything to its right can change in Steps 7 and 8. Everything to its left depends only on the contract.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 2 -->
+  <section id="how">
+    <span class="eyebrow">2 · How it works</span>
+    <h2>One request, two possible endings</h2>
+    <p class="prose">Every request gets an id and a timer on the way in, and a log line on the way out, whether it succeeded or failed. Bad input never reaches the route: validation rejects it first. Any exception inside the route ends in the same error shape, never a traceback.</p>
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 720 500" role="img" aria-label="Request flow: POST /ask enters middleware that assigns a request id, then Pydantic validation, then the sync ask route calling retrieve and answer, then a 200 JSON response. Invalid input goes to the 422 handler, any exception to the 500 handler; both produce the error JSON. Both paths end in middleware that adds the X-Request-ID header and logs one line." style="min-width:560px">
+          <defs>
+            <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+          <rect class="box file" x="40" y="20" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="45" text-anchor="middle">POST /ask {question}</text>
+          <rect class="box" x="40" y="76" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="101" text-anchor="middle">middleware: request id + timer</text>
+          <rect class="box" x="40" y="132" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="157" text-anchor="middle">validate body (Pydantic)</text>
+          <rect class="box" x="40" y="188" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="213" text-anchor="middle">ask() · sync def, thread pool</text>
+          <rect class="box" x="40" y="244" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="269" text-anchor="middle">retrieve(question)</text>
+          <rect class="box" x="40" y="300" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="325" text-anchor="middle">answer(question, chunks)</text>
+          <rect class="box hi" x="40" y="356" width="280" height="40" rx="4"/>
+          <text class="t m acc" x="180" y="381" text-anchor="middle">200 · response JSON</text>
+          <rect class="box" x="40" y="440" width="280" height="40" rx="4"/>
+          <text class="t m" x="180" y="465" text-anchor="middle">middleware: X-Request-ID + log line</text>
+
+          <rect class="box err" x="420" y="132" width="280" height="40" rx="4"/>
+          <text class="t m warn" x="560" y="157" text-anchor="middle">422 handler</text>
+          <rect class="box err" x="420" y="272" width="280" height="40" rx="4"/>
+          <text class="t m warn" x="560" y="297" text-anchor="middle">500 handler</text>
+          <rect class="box err" x="420" y="356" width="280" height="40" rx="4"/>
+          <text class="t m warn" x="560" y="381" text-anchor="middle">{"error": {code, message, request_id}}</text>
+
+          <line class="arrow" x1="180" y1="60" x2="180" y2="74" marker-end="url(#a2)"/>
+          <line class="arrow" x1="180" y1="116" x2="180" y2="130" marker-end="url(#a2)"/>
+          <line class="arrow" x1="180" y1="172" x2="180" y2="186" marker-end="url(#a2)"/>
+          <line class="arrow" x1="180" y1="228" x2="180" y2="242" marker-end="url(#a2)"/>
+          <line class="arrow" x1="180" y1="284" x2="180" y2="298" marker-end="url(#a2)"/>
+          <line class="arrow" x1="180" y1="340" x2="180" y2="354" marker-end="url(#a2)"/>
+          <line class="arrow" x1="180" y1="396" x2="180" y2="438" marker-end="url(#a2)"/>
+
+          <line class="arrow" x1="320" y1="152" x2="418" y2="152" marker-end="url(#a2)"/>
+          <text class="t s" x="369" y="144" text-anchor="middle">invalid</text>
+          <path class="arrow" d="M340,208 V320 M320,208 H340 M320,320 H340 M340,292 H418" marker-end="url(#a2)"/>
+          <text class="t s" x="380" y="284" text-anchor="middle">raises</text>
+          <line class="arrow" x1="560" y1="172" x2="560" y2="270" marker-end="url(#a2)"/>
+          <line class="arrow" x1="560" y1="312" x2="560" y2="354" marker-end="url(#a2)"/>
+          <path class="arrow" d="M560,396 V460 H322" marker-end="url(#a2)"/>
+          <text class="t s" x="574" y="425">same log line, same header</text>
+        </svg>
+      </div>
+      <figcaption>Left column: the happy path. Right column: the two error handlers. Both paths end in the same middleware, so every request gets one log line and an <code>X-Request-ID</code> header, including failures.</figcaption>
+    </figure>
+
+    <h3>Why sync <code>def</code> (D4)</h3>
+    <figure>
+      <div class="figScroll">
+        <svg viewBox="0 0 1000 220" role="img" aria-label="Three questions A, B and C. Left: an async def route calling blocking code runs them one after another on the event loop. Right: a sync def route runs each on its own thread, so their waits overlap and all three finish at the time the first one would." style="min-width:760px">
+          <text class="t b" x="10" y="22">async def calling blocking code</text>
+          <text class="t s" x="10" y="40">one event loop, blocked while each request runs</text>
+          <text class="t s" x="10" y="104">event loop</text>
+          <rect class="bar" x="90" y="88" width="120" height="26" rx="3"/><text class="t b" x="150" y="106" text-anchor="middle">A</text>
+          <rect class="bar wait" x="210" y="88" width="120" height="26" rx="3"/><text class="t b" x="270" y="106" text-anchor="middle">B</text>
+          <rect class="bar wait" x="330" y="88" width="120" height="26" rx="3"/><text class="t b" x="390" y="106" text-anchor="middle">C</text>
+          <line class="axis" x1="90" y1="170" x2="450" y2="170"/>
+          <text class="t s" x="90" y="188">time →</text>
+          <text class="t s warn" x="450" y="188" text-anchor="end">C finishes after 3 × one request</text>
+
+          <text class="t b" x="540" y="22">def in the thread pool (our choice)</text>
+          <text class="t s" x="540" y="40">each request holds its own thread while it waits</text>
+          <text class="t s" x="540" y="72">thread 1</text>
+          <text class="t s" x="540" y="108">thread 2</text>
+          <text class="t s" x="540" y="144">thread 3</text>
+          <rect class="bar" x="620" y="56" width="120" height="26" rx="3"/><text class="t b" x="680" y="74" text-anchor="middle">A</text>
+          <rect class="bar" x="620" y="92" width="120" height="26" rx="3"/><text class="t b" x="680" y="110" text-anchor="middle">B</text>
+          <rect class="bar" x="620" y="128" width="120" height="26" rx="3"/><text class="t b" x="680" y="146" text-anchor="middle">C</text>
+          <line class="axis" x1="620" y1="170" x2="980" y2="170"/>
+          <text class="t s" x="620" y="188">time →</text>
+          <text class="t s acc" x="980" y="188" text-anchor="end">all three finish after 1 × one request</text>
+        </svg>
+      </div>
+      <figcaption>Same three questions, same time scale. Most of each request is waiting for Claude (2–10 s). The bge-m3 model and psycopg as we use them are blocking, so inside <code>async def</code> they would hold up every other request. With <code>def</code>, about 40 threads wait side by side. A fully async version (<code>await</code> on an async driver and <code>AsyncAnthropic</code>) would also overlap the waiting; that is the upgrade path if a client needs hundreds of simultaneous users or streamed answers.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 3 -->
+  <section id="substeps">
+    <span class="eyebrow">3 · Sub-steps</span>
+    <h2>Contract first, then wiring, then proof</h2>
+    <div class="phases">
+      <div class="phase">
+        <h3>Prepare</h3>
+        <div class="step"><span class="n">1 · done</span><span class="name">Dependencies</span><span class="out">fastapi 0.165.1, uvicorn 0.55.0, httpx 0.29.0 (dev)</span></div>
+        <div class="step"><span class="n">2 · done</span><span class="name">Config</span><span class="out"><code>API_MAX_QUESTION_CHARS</code>, <code>LOG_LEVEL</code></span></div>
+      </div>
+      <div class="phase">
+        <h3>Contract</h3>
+        <div class="step"><span class="n">3 · done</span><span class="name">Request, response, error models</span><span class="out"><code>schemas.py</code></span></div>
+        <div class="step"><span class="n">4 · done</span><span class="name">Stubs</span><span class="out"><code>retrieve()</code>, <code>generate_answer()</code></span></div>
+      </div>
+      <div class="phase">
+        <h3>Wire</h3>
+        <div class="step"><span class="n">5 · done</span><span class="name">App + /ask</span><span class="out">Route, request id, run command</span></div>
+        <div class="step"><span class="n">6 · done</span><span class="name">Error handlers</span><span class="out">422, 404/405 and 500 → one JSON shape</span></div>
+        <div class="step"><span class="n">7 · done</span><span class="name">Request logging</span><span class="out">One line per request, question at DEBUG</span></div>
+      </div>
+      <div class="phase">
+        <h3>Prove</h3>
+        <div class="step"><span class="n">8 · done</span><span class="name">Tests</span><span class="out"><code>tests/test_api.py</code> with TestClient</span></div>
+      </div>
+      <div class="phase">
+        <h3>Close</h3>
+        <div class="step"><span class="n">9 · done</span><span class="name">Docs</span><span class="out">README run section, <code>docs/api.md</code></span></div>
+        <div class="step"><span class="n">10 · check done, merge pending</span><span class="name">Understanding check + merge</span><span class="out">Into <code>develop</code></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="decisions">
+    <span class="eyebrow">4 · Decisions and edge cases</span>
+    <h2>Agreed before starting (2026-12-03, in DECISIONS.md)</h2>
+    <div class="subs">
+      <article class="sub">
+        <header><span class="n">Planning</span><h3>Step-level decisions</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>#</th><th>Decision</th><th>Instead of</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>D1</td><td>Stubs in <code>retrieve.py</code> and <code>answer.py</code> with the final signatures; no database, model or Claude calls</td><td>Simple real search now; stubs inline in the API file</td><td>Retrieval and answering are Ricardo's core code; fixed signatures mean no rewiring later</td></tr>
+            <tr><td>D2</td><td>Response contract: <code>{request_id, answer, found, citations: [{doc_id, page}]}</code></td><td>Leave it open until Step 8</td><td>UI and eval need a stable shape; <code>found: false</code> carries "I don't know"</td></tr>
+            <tr><td>D3</td><td>One error shape: <code>{"error": {"code", "message", "request_id"}}</code>, 422 included</td><td>FastAPI default <code>{"detail": …}</code> plus a custom 500</td><td>The UI handles one shape; no tracebacks reach the client</td></tr>
+            <tr><td>D4</td><td>Sync <code>def</code> endpoints in FastAPI's thread pool</td><td><code>async def</code> with async psycopg and <code>AsyncAnthropic</code></td><td>The model and psycopg are blocking; ~40 concurrent questions is plenty. Revisit for a client that needs many simultaneous users or streamed answers</td></tr>
+            <tr><td>D5</td><td>Nothing heavy loads at startup in Step 6</td><td>Load bge-m3 now</td><td>The stubs don't use it; saves ~10 s per dev reload. Step 7 adds it</td></tr>
+            <tr><td>D6</td><td>Log one line per request to stdout; question text only at <code>LOG_LEVEL=DEBUG</code></td><td>Also a log file; always log the question</td><td>Docker collects stdout; a client's questions can contain their data</td></tr>
+            <tr><td>D7</td><td>Reject empty questions and questions over 1,000 characters with 422</td><td>No limit</td><td>A cheap guard before Step 8 starts paying for tokens</td></tr>
+            <tr><td>D8</td><td>CORS waits for Step 9, <code>/health</code> for Step 11</td><td>Add both now</td><td>Neither is in this step's done-when</td></tr>
+            <tr><td>D9</td><td><code>fastapi</code> + <code>uvicorn</code>, <code>httpx</code> for tests (pending the docs check)</td><td><code>fastapi[standard]</code></td><td>Fewer dependencies; <code>uvicorn --reload</code> does the same job</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">1–2</span><h3>Dependencies and config</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Sub-step</th><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>1 Deps</td><td>Plain <code>fastapi</code> + <code>uvicorn</code>, <code>httpx</code> in the dev group (D9 confirmed by the docs check)</td><td>The docs recommend <code>fastapi[standard]</code>, but its extras (templates, forms, email validation, the <code>fastapi</code> command) aren't used here</td></tr>
+            <tr><td>2 Config</td><td><code>API_MAX_QUESTION_CHARS=1000</code>, <code>LOG_LEVEL=INFO</code> (upper-cased on read)</td><td>Technician questions run 50–200 characters; 1,000 leaves room for a pasted alarm message and caps the tokens one question can cost</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td><code>LOG_LEVEL=debug</code> in lower case</td><td><span class="pill now">now</span> upper-cased on read</td></tr>
+            <tr><td><code>LOG_LEVEL=verbose</code></td><td><span class="pill now">now</span> logging itself fails at startup with "Unknown level"</td></tr>
+            <tr><td><code>API_MAX_QUESTION_CHARS</code> not a number</td><td><span class="pill now">now</span> fails at import, like every setting</td></tr>
+            <tr><td><code>API_MAX_QUESTION_CHARS</code> of 0 or below</td><td><span class="pill deferred">deferred</span> every question gets 422, visible on the first request; range checks are a cleanup across all settings</td></tr>
+            <tr><td>Host and port</td><td>Not config: <code>uvicorn --host/--port</code>, set by Docker in Step 11</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">3</span><h3>Request, response and error models</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Input to POST /ask</th><th>Result (checked on Pydantic 2.14.4)</th></tr></thead>
+          <tbody>
+            <tr><td><code>{"question": "  ok  "}</code></td><td>accepted as <code>"ok"</code></td></tr>
+            <tr><td><code>{"question": "   "}</code></td><td>422 <code>string_too_short</code></td></tr>
+            <tr><td>over 1,000 characters</td><td>422 <code>string_too_long</code></td></tr>
+            <tr><td><code>{"question": 5}</code></td><td>422 <code>string_type</code> (no silent conversion)</td></tr>
+            <tr><td><code>{}</code></td><td>422 <code>missing</code></td></tr>
+            <tr><td><code>{"question": "a", "q": 1}</code></td><td>422 <code>extra_forbidden</code></td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>Unknown field (a caller's typo, <code>query</code>)</td><td><span class="pill now">now</span> <code>extra="forbid"</code>: fails loudly instead of being ignored</td></tr>
+            <tr><td><code>page</code> of 0 or below</td><td><span class="pill now">now</span> <code>ge=1</code></td></tr>
+            <tr><td>A later step returns the wrong response shape</td><td><span class="pill now">now</span> FastAPI checks the response against <code>AskResponse</code>; a mismatch becomes a 500</td></tr>
+            <tr><td><code>found</code> and <code>citations</code> disagree</td><td><span class="pill deferred">deferred</span> Step 8 decides the citation rules</td></tr>
+            <tr><td>NFKC on the question</td><td><span class="pill deferred">deferred</span> part of retrieval (Step 7)</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">4</span><h3>Stubs: the interfaces for Steps 7 and 8</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Signature</th><th>Placeholder returns</th></tr></thead>
+          <tbody>
+            <tr><td><code>retrieve(question: str) -&gt; list[RetrievedChunk]</code></td><td>One fixed chunk, <code>doc_id="placeholder"</code>, page 1</td></tr>
+            <tr><td><code>generate_answer(question: str, chunks: list[RetrievedChunk]) -&gt; Answer</code></td><td>Echoes the question, cites each chunk's page; no chunks → <code>found=False</code></td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Choice</th><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>a</td><td>Frozen dataclasses, not dicts</td><td>Typos in field names fail at once; type hints show what travels between steps</td></tr>
+            <tr><td>b</td><td><code>RetrievedChunk</code>: chunk_id, doc_id, page, kind, context, text, distance</td><td>What Step 8 needs to build the prompt and cite; <code>distance</code> kept for a later "no answer" threshold</td></tr>
+            <tr><td>c</td><td>No model or connection in the signatures yet</td><td>Step 7 decides how they're created and shared; adding a parameter then is a one-line change in the route</td></tr>
+            <tr><td>d</td><td><code>Answer.citations</code> reuses <code>schemas.Citation</code></td><td>One definition of a citation, no conversion in the route</td></tr>
+            <tr><td>e</td><td><code>generate_answer</code> in <code>answer.py</code></td><td>A function named <code>answer</code> would clash with the module and the <code>answer</code> field</td></tr>
+            <tr><td>f</td><td>Placeholder text says "Placeholder" and names the step</td><td>Nobody mistakes a stub response for a real one</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>No chunks returned</td><td><span class="pill now">now</span> <code>found=False</code>, no citations</td></tr>
+            <tr><td>Several chunks from the same page</td><td><span class="pill deferred">deferred</span> Step 8 decides whether citations are de-duplicated</td></tr>
+            <tr><td>Either function raises</td><td><span class="pill deferred">deferred</span> sub-step 6 (500 handler) and sub-step 8 (forced-error test)</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">5</span><h3>App, /ask and the request id</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Change:</strong> request id + <code>X-Request-ID</code> header created by a middleware now, not in sub-step 7</td><td>The route needs it for the body and the sub-step 6 error handlers need the same id; sub-step 7 only adds the log line</td></tr>
+            <tr><td>Route is a thin controller: validate → <code>retrieve()</code> → <code>generate_answer()</code> → <code>AskResponse</code></td><td>HTTP stays in <code>api.py</code>; the services never import FastAPI, so the eval can call them directly</td></tr>
+            <tr><td>Response model from the return annotation <code>-&gt; AskResponse</code></td><td>FastAPI checks and documents the response from it</td></tr>
+            <tr><td>Middleware is <code>async</code>, the route is <code>def</code></td><td>The middleware API requires async and it does no blocking work; the route blocks (D4)</td></tr>
+            <tr><td><code>/docs</code> left on (FastAPI default)</td><td>Handy to show the contract in the demo; Step 11 decides for client deployments</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>Caller sends its own <code>X-Request-ID</code></td><td><span class="pill now">now</span> ignored; new id every request</td></tr>
+            <tr><td>Invalid body, wrong method, unknown path</td><td><span class="pill deferred">deferred</span> sub-step 6; FastAPI's <code>{"detail": …}</code> until then</td></tr>
+            <tr><td>Exception in a service</td><td><span class="pill deferred">deferred</span> sub-step 6; plain-text 500 until then</td></tr>
+            <tr><td>OpenAPI shows the default 422 shape</td><td><span class="pill deferred">deferred</span> sub-step 6 documents the error responses</td></tr>
+            <tr><td>Port 8000 busy</td><td>uvicorn exits with a clear error; pass <code>--port</code></td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">6</span><h3>Error handlers: one JSON shape for every failure</h3></header>
+        <p>Checked first on Starlette 1.10.0: a handler registered for <code>Exception</code> runs <em>outside</em> the middleware, so its 500 lost the <code>X-Request-ID</code> header; the 422/404/405 handlers run <em>inside</em> it and keep the header. Returning <code>exc.errors()</code> as-is crashed on a <code>text/plain</code> body (the error's <code>input</code> was raw bytes).</p>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Failure</th><th>Caught by</th><th>Code</th><th>Message</th></tr></thead>
+          <tbody>
+            <tr><td>Invalid body</td><td><code>RequestValidationError</code> handler</td><td><code>invalid_request</code></td><td>Field + text only, e.g. <code>question: String should have at least 1 character</code>; input never echoed</td></tr>
+            <tr><td>Unknown path / wrong method</td><td>Starlette <code>HTTPException</code> handler</td><td><code>not_found</code>, <code>method_not_allowed</code>, else <code>http_error</code></td><td>Starlette's text; headers kept (<code>Allow: POST</code>)</td></tr>
+            <tr><td>Any unhandled exception</td><td><code>try/except</code> in the request-id middleware</td><td><code>internal_error</code></td><td>"Internal error. Quote the request id when reporting it." Traceback only in the log, with the id</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>Not JSON, bad JSON, missing body</td><td><span class="pill now">now</span> 422 <code>body: …</code></td></tr>
+            <tr><td>A handler itself raises</td><td><span class="pill now">now</span> the middleware's <code>try/except</code> returns a JSON 500</td></tr>
+            <tr><td>OpenAPI showed FastAPI's default 422</td><td><span class="pill now">now</span> <code>/ask</code> documents 422 and 500 as <code>ErrorResponse</code></td></tr>
+            <tr><td>Exception inside the middleware itself</td><td><span class="pill deferred">deferred</span> Starlette's plain-text 500 is the last fallback</td></tr>
+            <tr><td>Very large body</td><td><span class="pill deferred">deferred</span> Step 11: the reverse proxy sets a size limit</td></tr>
+            <tr><td>Log format and level</td><td><span class="pill deferred">deferred</span> sub-step 7</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">7</span><h3>Request logging</h3></header>
+        <p>Example line: <code>2026-12-03 15:29:19 INFO doc_assistant_demo.api request_id=0fba… method=POST path=/ask status=200 duration_ms=2.0</code></p>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>One INFO line per request from the middleware: id, method, path, status, duration</td><td>Ties the log to the client's <code>X-Request-ID</code> and to any traceback; duration is the first latency number</td></tr>
+            <tr><td>Question in a separate DEBUG line from the route, with <code>%r</code></td><td>D6: a client's question can hold their data; <code>%r</code> escapes newlines so nobody can forge log lines</td></tr>
+            <tr><td>No query string, client IP or body</td><td>Can hold a client's data</td></tr>
+            <tr><td><code>LOG_LEVEL</code> on <code>doc_assistant_demo.*</code> only; libraries at WARNING</td><td>DEBUG would otherwise flood the console with httpx / model / SDK internals</td></tr>
+            <tr><td>uvicorn access log off: <code>--no-access-log</code> (Ricardo)</td><td>Our line replaces it, with the id and without the IP; the README and Docker run commands carry the flag</td></tr>
+            <tr><td>Plain text to stdout/stderr</td><td>Readable locally, collected by Docker; JSON lines when a client's log tool needs them</td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Edge case</th><th>Handling</th></tr></thead>
+          <tbody>
+            <tr><td>Invalid <code>LOG_LEVEL</code></td><td><span class="pill now">now</span> fails at import with "Unknown level"</td></tr>
+            <tr><td>Newline in the question</td><td><span class="pill now">now</span> escaped by <code>%r</code></td></tr>
+            <tr><td>A 500</td><td><span class="pill now">now</span> ERROR traceback + request line, same id</td></tr>
+            <tr><td>JSON logs, files, rotation</td><td><span class="pill deferred">deferred</span> Docker collects stdout</td></tr>
+            <tr><td>Per-stage timing (retrieve vs answer)</td><td><span class="pill deferred">deferred</span> Steps 7–8</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="sub">
+        <header><span class="n">8</span><h3>Tests: the HTTP layer with fake services</h3></header>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Decision</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td><code>retrieve</code> and <code>generate_answer</code> replaced by fakes (pytest <code>monkeypatch</code>, autouse fixture)</td><td>Once Steps 7–8 fill the stubs, real calls would need bge-m3, Postgres and paid Claude calls; fakes keep the tests fast, free and offline</td></tr>
+            <tr><td>Assert only shapes and values the fakes control, never placeholder text</td><td>Tests survive Steps 7–8 unchanged</td></tr>
+            <tr><td><code>TestClient(api.app)</code>, no server</td><td>Runs middleware, handlers and route in-process</td></tr>
+            <tr><td><strong>Change:</strong> run with <code>uv run pytest tests/test_api.py</code></td><td>Kept tests are pytest files, like <code>test_cost_logging.py</code></td></tr>
+          </tbody>
+        </table></div>
+        <div class="tableWrap"><table>
+          <thead><tr><th>Area</th><th>What the 20 tests check</th></tr></thead>
+          <tbody>
+            <tr><td>Contract</td><td>Exact 200 body; <code>found=False</code> passes through; question stripped before <code>retrieve</code>; exactly 1,000 characters accepted</td></tr>
+            <tr><td>422 (9 cases)</td><td>Error shape, field named in the message, and <code>retrieve</code> never called</td></tr>
+            <tr><td>404 / 405 / 500</td><td>Error shape; <code>Allow: POST</code>; no exception text in the 500</td></tr>
+            <tr><td>Request id</td><td>32 characters, new per request, caller's id ignored, body id = header id</td></tr>
+            <tr><td>Log (D6)</td><td>One INFO line with the header's id and no question; question appears only at DEBUG</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="results">
+    <span class="eyebrow">5 · Results</span>
+    <h2>What was measured</h2>
+    <div class="tableWrap"><table>
+      <thead><tr><th>Check</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>First end-to-end request (uvicorn, sub-step 5)</td><td>200 with the placeholder answer and citation; header id = body id; new id per request; caller's id ignored</td></tr>
+        <tr><td>Error shape (sub-step 6)</td><td>9 invalid bodies → 422 <code>invalid_request</code> naming the field; 404, 405 (<code>Allow: POST</code>), forced 500 with no exception text; OpenAPI documents 422/500 as <code>ErrorResponse</code></td></tr>
+        <tr><td>Logging (sub-step 7)</td><td>One line per request (200/422/404/500), ~0.2–6 ms with the placeholders; question only at DEBUG, newline escaped; no library lines at INFO</td></tr>
+        <tr><td><code>tests/test_api.py</code> (sub-step 8)</td><td>20 passed in ~1.5 s, no model or database; full suite 22 passed</td></tr>
+        <tr><td>Found along the way</td><td>A 500 handler registered for <code>Exception</code> loses the middleware's header; raw <code>exc.errors()</code> can hold bytes and crash the 422 handler itself</td></tr>
+        <tr><td>Scope gap raised</td><td>Public URL + paid Claude calls, but no authentication or rate limit in <code>PLAN.md</code>; Ricardo to decide when to add it</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- 6 -->
+  <section id="checks">
+    <span class="eyebrow">6 · Understanding checks</span>
+    <h2>Explained back, then corrected</h2>
+    <div class="subs">
+      <article class="sub">
+        <header><span class="n">Q1</span><h3>A question arrives at /ask: what happens, and which parts are controller and services?</h3></header>
+        <p><strong>Ricardo:</strong> First the request runs through the middleware where a request id is assigned and a timer started. After it validates the body and the controller (/api route) contacts the service layer starting with the retrieve method that gets the chunks for the question and then sends them to the other service method, generate_answer to generate the answer using the provided chunks, before returning to the controller that sends the answer or an error in case of one.</p>
+        <p><strong>Correction:</strong> Right order. The route is <code>/ask</code> (<code>api.py</code> is the file). FastAPI validates the body against <code>AskRequest</code> <em>before</em> the route runs: an invalid body goes to the 422 handler and the route and services never run. Errors are not sent by the controller: the 422/404/405 handlers and the middleware's <code>try/except</code> (500) send them. On the way out the middleware adds <code>X-Request-ID</code> and writes the log line.</p>
+      </article>
+      <article class="sub">
+        <header><span class="n">Q2</span><h3>retrieve() breaks in production: what does the technician see, what is logged, how do you find it?</h3></header>
+        <p><strong>Ricardo:</strong> The technician get's the information that there was an internal error. The log contains the request id, as well as the method that requested, the path, status, duration, and a few more. It's due to the request id that we can identify the log line.</p>
+        <p><strong>Correction:</strong> Two log lines, not one: an ERROR line with the full traceback, then the request line with <code>status=500</code>, both with the same id. The request line holds exactly id, method, path, status and duration, nothing more (no IP, no question). The link: the technician's screen shows the request id (body <code>error.request_id</code> and the header; the message says to quote it), they send it in the bug report, you search the log for it. The exception text never reaches them on purpose: it can expose paths and internals.</p>
+      </article>
+      <article class="sub">
+        <header><span class="n">Q3</span><h3>Why def and not async def, and what would change that?</h3></header>
+        <p><strong>Ricardo:</strong> The embedding model and psycopg are both blocking in the current setup, which would hold up every other request if async. Using sync allows for about 40 requests to wait side by side, making it faster. If the client has a need to hundreds of simultaneous users or streamed answers, then it needs to become async.</p>
+        <p><strong>Correction:</strong> Right, except "faster": <code>def</code> isn't faster, it's what's <em>safe</em> with blocking libraries. A blocking call inside <code>async def</code> freezes the one event loop, so requests run one at a time; <code>def</code> runs them in the ~40-thread pool. Going async means <code>AsyncAnthropic</code> and async psycopg, and the embedding model still runs in a thread (it's compute, not waiting).</p>
+      </article>
+      <article class="sub">
+        <header><span class="n">Q4</span><h3>Why fakes in the API tests, and what don't they prove?</h3></header>
+        <p><strong>Ricardo:</strong> The next steps will fill the stubs with real calls, meaning it will need bge-m2, postgres, and paid claude call. By using fakes, it allows the tests to be fast, free and offline.</p>
+        <p><strong>Correction:</strong> The "why" is right (bge-m<strong>3</strong>). Missing half: they don't prove retrieval finds the right pages, that answers are correct, or that the model, database and Claude connections work. They also can't notice if a real function's signature drifts from the fake's. That is covered by Steps 7–8's own tests and the Step 10 eval, which call the real functions.</p>
+      </article>
+    </div>
+  </section>
+</main>

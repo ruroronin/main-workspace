@@ -1,0 +1,13 @@
+# Table context and page coordinates (bounding boxes)
+
+**What it is:** every object pdfplumber finds has a **bounding box** (`bbox`): `(x0, top, x1, bottom)` in points (1/72 inch). `top`/`bottom` are measured **down from the top of the page**, so a smaller `top` means higher on the page. `parse.py` stores each kept table as a `TableRecord`: its `rows`, its `bbox`, and the text lines just above (`lines_above`) and below (`lines_below`) it, up to `PARSE_TABLE_CONTEXT_LINES`. Each page also stores `page_height`. Tables are sorted by `top`, which is reading order for a one-column page.
+
+**Why it's used here:** a row like `E04 | Overvoltage` doesn't say which pump or which table it belongs to. The heading above ("Alarm codes") and a caption below ("Tabela 3 – Códigos de falha", common in Portuguese docs) give the chunk that meaning, both for search and for Claude's answer. The lines come from the page text with the tables cut out, limited by the neighbouring tables, so one table's rows never become another table's context. To spot a table that continues on the next page, the chunker doesn't use `page_height` or `bbox`. It checks whether there's nothing at all in `lines_below` (see `table-chunks-markdown.md`). `page_height` is stored but currently unused.
+
+**Trade-offs:**
+- Fixed "n lines" is simple and tunable, but a heading three lines up or a heading in another column is missed (two-column layouts deferred).
+- Lines below are stored raw and only used if they match a caption pattern. Otherwise the next section's text ("5.3 Maintenance") would be attached to a fault-code table. The rule can be tuned without re-parsing.
+- Geometry edge cases need guards: touching, side-by-side or overlapping tables give an empty or upside-down strip between them, and pdfplumber's `crop()` raises an error on those.
+- pdfplumber measures the page by its **MediaBox** (the full sheet), not the CropBox (what a viewer shows). On a page where they differ, hidden text can be extracted. In this set only `wilo_efc` p.91 differs, and its hidden area held only unmapped `(cid:NN)` glyphs, which are now filtered. For a client's documents, count CropBox ≠ MediaBox pages in the parse report.
+
+**Explain to a client in 3–4 sentences:** "Our parser records where each table sits on the page, not just what's in it. That lets us attach the heading above it and the caption below it, so a row like 'E04 – Overvoltage' is stored as 'Grundfos CU 300, Alarm codes: E04 – Overvoltage'. When a technician asks about E04 on that pump, the system finds the right table and can say exactly which manual and page it came from. It's also how we notice a table that carries on over the next page."

@@ -120,7 +120,8 @@ Two modes. **Default: HYBRID.** Ricardo switches with "switch to pair mode" / "s
 
 **In both modes:**
 - **Before building each part**, go through with Ricardo in order: (1) interface — what goes in, what comes out, who calls it; (2) edge cases as a named list; (3) for each, handle now or defer, and why; (4) then the step-by-step behaviour. Name the deferred cases again at the end.
-- **Understanding check:** after a core part is done, ask Ricardo to explain it back in 2–3 sentences, the way he would to a client. Correct anything that's off.
+- **Understanding check:** after a core part is done, ask Ricardo to explain it back in 2–3 sentences, the way he would to a client. Correct anything that's off. Frame it as a question the buyer would ask (the person deciding whether to trust and pay for the system), in a realistic situation. Only use the technician's view for things the technician sees.
+  - **In PAIR, also ask 2–3 questions about the code itself**, answered without running it: predict an output, say what breaks if a line changes, explain why a line is there, or say where a change would go. If an answer is off, go back to that code before starting the next part.
 - **Explaining:** clear, concrete, short. Use examples from the project (a pump manual, a datasheet), not abstract ones. No walls of text.
 
 ---
@@ -147,7 +148,7 @@ Two modes. **Default: HYBRID.** Ricardo switches with "switch to pair mode" / "s
   - One branch per feature: `feature/<slug>`, `fix/<slug>`.
   - Branches merge into `develop` with `--no-ff`.
   - If `develop` needs a commit that's only on `main`, cherry-pick, never merge.
-- The workspace repo itself follows the same rules.
+- The workspace repo uses one branch per quarter (`act/<year>-Q<n>`) instead of `develop`/`feature/*`. Only the code repos follow the branching rules above.
 
 ---
 
@@ -238,6 +239,34 @@ Importance: BLOCKING · IMPORTANT · NICE-TO-HAVE · LOW-CLEANUP. Delete rows wh
 - Disagree when he's wrong, and say why.
 - A recommendation is a proposal until he explicitly agrees.
 - If a request conflicts with the plan, scope or these rules, say so before anything else.
+
+### Implementation format (always use this when giving Ricardo code to write)
+Per function or part, in one message:
+1. **One context line** at the top: feature, and what this message covers.
+2. **The idea:** plain terms, with a tiny worked example from the project's data (a table: input → what happens → result).
+3. **Signature:** the exact `def` line.
+4. **The tools:** each Python call needed, one line each on what it does.
+5. **The behaviour:** numbered steps with the exact variable names, grouped into passes/phases where needed, plus the paste-ready docstring for each function (what it does and why, in the project's style).
+6. **Changes to existing code:** what is kept, replaced or removed, and where the new code goes.
+7. **Test:** a test script saved as a file (scratchpad for one-off checks, `tests/` when it's a kept test) and the exact `uv run python <file>` command to run it from the repo root, plus an expected-results table. No multi-line snippets for pasting into the console.
+8. **After the tests pass:** the follow-up wiring steps, numbered.
+
+Rules: consistent with what was agreed; any change from the agreed plan is marked **Change:** with the reason; no commentary beyond this. After a diff is applied, the next message opens with one line of context (feature, which diff, what it did). When Ricardo asks for a change in delivery format, propose adding it here in the same reply.
+
+### Step study page (artifact)
+Once Ricardo accepts a step's plan (after `/next-step` and its decisions), publish a study page for that step as an
+artifact, built from a source file in the notes folder (`study/step<n>-<slug>.html`) so it's synced across machines.
+It contains:
+1. **Where the feature sits:** a diagram of the pipeline with this step highlighted: what goes in, what comes out.
+2. **How it works:** a diagram of the feature's flow (e.g. file → checks → model → transaction → table).
+3. **Sub-steps:** a flow diagram of the sub-steps in order, each with its status (not started / in progress / done).
+4. **Decisions:** per sub-step, the decisions confirmed before building it (options, choice, why), plus its edge
+   cases (handled now / deferred).
+5. **Results:** measurements and findings as they come in.
+6. **Understanding checks:** the questions, Ricardo's answers and corrections, added when done.
+
+Keep it current: republish whenever a sub-step's design is confirmed, a decision is made or changed, a sub-step
+finishes, or results come in. Link it in `STATE.md` under Current position.
 
 ---
 
